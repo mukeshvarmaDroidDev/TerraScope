@@ -3,7 +3,7 @@ from datetime import date
 
 import streamlit as st
 
-from config.settings import APP_TITLE, CLASS_COLORS, CLASSES, NODATA_CLASS, PROJECT_ROOT
+from config.settings import APP_TITLE, CHANGE_CLASS_IDS, CLASS_COLORS, CLASSES, NODATA_CLASS, PROJECT_ROOT
 
 NEUTRAL = "#c3ccc6"  # "No change", which has no colour in settings.py
 NODATA_COLOR = "#969696"
@@ -207,19 +207,60 @@ def show_footer() -> None:
         st.html(f'<p class="ts-copy">© {date.today().year} {APP_TITLE}</p>')
 
 
-def use_full_screen() -> None:
-    """Give the workspace map the whole window. Other pages keep their margins."""
-    st.html("""<style>
+def use_full_screen(has_result: bool = False) -> None:
+    """The workspace: the map fills the window and a bar with all controls sits below it."""
+    st.html(f"<style>.stApp {{ --dock: {'15.2rem' if has_result else '7.6rem'}; }}</style>" + """<style>
       .stMainBlockContainer { max-width: none; padding: 3.75rem 0 0; }
       .stMainBlockContainer > [data-testid="stVerticalBlock"] { gap: 0; }
-      .st-key-results { max-height: calc(100dvh - 3.75rem); overflow-y: auto; flex-wrap: nowrap; padding: 1.2rem 1.2rem 1.5rem 0.6rem; }
-      .st-key-results h2 { font-size: 1.45rem; padding: 0; }
-      .st-key-results h3 { font-size: 1.1rem; padding: 0.6rem 0 0; }
-      .st-key-results [data-testid="stMetricValue"] { font-size: 1.6rem; }
-      [data-testid="stSidebarUserContent"] { padding-bottom: 1.5rem; }
-      [data-testid="stSidebarUserContent"] hr { margin: 0.4rem 0; }
-      @media (max-width: 768px) { .st-key-results { max-height: none; } }
+      .st-key-dock { background: #0b0f13; border-top: 1px solid #222b34; padding: 0.9rem 1.4rem; gap: 0.9rem; min-height: var(--dock); }
+      .st-key-dock [data-testid="stWidgetLabel"] p { font-size: 0.85rem; color: #a9b4bd; }
+      .st-key-dock [role="radiogroup"] { display: grid; grid-template-columns: auto auto; gap: 0.1rem 1rem; }
+      .st-key-dock [role="radiogroup"] p, .st-key-dock button p { white-space: nowrap; }
+      @media (min-width: 769px) and (max-width: 1400px) {  /* smaller text, so nothing is cut off */
+        .st-key-dock { padding-left: 1rem; padding-right: 1rem; }
+        .st-key-dock [role="radiogroup"] { gap: 0.1rem 0.6rem; }
+        .st-key-dock [role="radiogroup"] p { font-size: 0.88rem; }
+        .st-key-dock [data-testid="stDateInput"] * { font-size: 0.82rem; }
+        .st-key-dock [data-testid="stDateInput"] [data-testid="stIconMaterial"], .st-key-dock [data-testid="stDateInput"] svg { display: none; }
+        .st-key-dock button { padding-left: 0.6rem; padding-right: 0.6rem; }
+        .st-key-dock button [data-testid="stIconMaterial"] { display: none; }
+      }
+      @media (min-width: 769px) and (max-width: 1180px) {
+        .st-key-dock [role="radiogroup"] { gap: 0.1rem 0.2rem; }
+        .st-key-dock [role="radiogroup"] p { font-size: 0.8rem; }
+        .st-key-dock [data-testid="stDateInput"] * { font-size: 0.73rem; }
+        .st-key-dock [data-testid="stDateInput"] [data-baseweb] > div, .st-key-dock [data-testid="stDateInput"] [role="group"] { padding-left: 0.35rem; padding-right: 0.2rem; }
+        .st-key-dock button { padding-left: 0.3rem; padding-right: 0.3rem; }
+        .st-key-dock button p { font-size: 0.88rem; }
+        .st-key-dock .ts-dock-text { font-size: 0.85rem; }
+      }
+      .ts-dock-text { margin: 0; line-height: 1.5; color: #a9b4bd; font-size: 0.95rem; }
+      .ts-dock-text b { color: #fff; font-size: 1.15rem; font-family: "Schibsted Grotesk", sans-serif; }
+      .st-key-short_result { border-top: 1px solid #222b34; padding-top: 0.9rem; }
+      .st-key-short_result a[href="#full-result"] { display: block; text-align: center; background: #fff; color: #07090c; font-weight: 650; text-decoration: none; padding: 0.45rem; border-radius: 6px; }
+      .st-key-short_result a[href="#full-result"]:hover { background: var(--mark); }
+      .ts-numbers { display: flex; gap: 1.8rem; margin: 0; }
+      .ts-numbers dt { font-size: 0.85rem; color: #a9b4bd; } .ts-numbers dd { margin: 0; font-size: 1.5rem; font-weight: 750; font-family: "Schibsted Grotesk", sans-serif; letter-spacing: -0.02em; white-space: nowrap; }
+      .ts-bar { display: flex; height: 16px; border-radius: 4px; overflow: hidden; gap: 2px; margin-bottom: 0.6rem; }
+      .ts-bar i { min-width: 3px; }
+      .ts-bar-names { display: flex; flex-wrap: wrap; gap: 0.2rem 1.3rem; margin: 0; font-size: 0.93rem; }
+      .ts-bar-names b { margin-left: 0.35rem; }
+      .st-key-progress { position: fixed; z-index: 999; left: 50%; bottom: calc(var(--dock) + 1.5rem); transform: translateX(-50%); width: min(440px, 92vw); background: #0b0f13; border-radius: 8px; box-shadow: 0 12px 50px #000c; }
+      .st-key-results { max-width: 1240px; margin: 0 auto; padding: 3rem 1.5rem 4rem; scroll-margin-top: 4rem; }
+      .st-key-results h2 { scroll-margin-top: 5rem; }
+      @media (max-width: 768px) { .st-key-dock { padding: 1rem; } .ts-numbers { flex-wrap: wrap; gap: 0.6rem 1.4rem; } }
     </style>""")
+
+
+def change_bar(result: dict) -> str:
+    """One bar: how the changed area is divided over the categories."""
+    analysis = result["analysis"]
+    found = [c for c in CHANGE_CLASS_IDS if c not in result["changes"]["skipped_categories"] and analysis["area_ha"][c] > 0]
+    if not found:
+        return '<p class="ts-dock-text">No change was found in this area.</p>'
+    bar = "".join(f'<i style="background:{CLASS_COLORS[c]};flex:{analysis["area_ha"][c]:.2f}"></i>' for c in found)
+    names = "".join(f"<span>{color_dot(c)}<b>{analysis['area_ha'][c]:,.1f} ha</b></span>" for c in found)
+    return f'<div class="ts-bar">{bar}</div><p class="ts-bar-names">{names}</p>'
 
 
 def use_full_width() -> None:

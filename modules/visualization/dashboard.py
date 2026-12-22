@@ -1,4 +1,4 @@
-"""The results panel beside the map. The workspace calls show_results()."""
+"""The full result below the map. The workspace calls show_results()."""
 import re
 from pathlib import Path
 
@@ -20,7 +20,7 @@ def load_report(run_dir: str, _result: dict, _context: dict) -> bytes:
 
 def show_results(result: dict, context: dict) -> None:
     """result: from run_pipeline(). context: what the user selected (see pages/workspace.py)."""
-    st.header(context["area_name"], anchor=False)
+    st.header(context["area_name"], anchor="full-result")
     st.caption(f"{context['before_label']}  compared with  {context['after_label']}  \n{context['source']}")
     show_real_or_not(result, context)
     summary, charts, trust, export = st.tabs(["Summary", "Statistics", "Reliability", "Export"])
@@ -53,9 +53,8 @@ def show_summary(result: dict) -> None:
         st.warning("The areas could not be calculated. The map is still available. "
                    "See Reliability for the reason.")
         return
-    for column, (label, value) in zip(st.columns(2), list_totals(result)[:2]):
+    for column, (label, value) in zip(st.columns(3), list_totals(result)):
         column.metric(label, value)
-    st.metric(*list_totals(result)[2])
 
     rows = ""
     for class_id in CHANGE_CLASS_IDS:
@@ -98,10 +97,29 @@ def show_areas(result: dict, chosen: list[int]) -> None:
     figure.update_layout(
         height=70 + 40 * len(chosen), margin={"l": 0, "r": 45, "t": 8, "b": 0},
         xaxis={"title": "Hectares", "rangemode": "tozero"}, yaxis={"autorange": "reversed"})
-    st.plotly_chart(figure, width="stretch", config={"displayModeBar": False})
+    left, right = st.columns([1, 1.5], gap="large", vertical_alignment="center")
+    with left:
+        show_pie(table, chosen)
+    right.plotly_chart(figure, width="stretch", config={"displayModeBar": False})
     st.dataframe(table, hide_index=True, width="stretch", column_config={
         "Area (ha)": st.column_config.NumberColumn(format="%.1f"),
         "Share of valid area (%)": st.column_config.NumberColumn("Share (%)", format="%.2f")})
+
+
+def show_pie(table: pd.DataFrame, chosen: list[int]) -> None:
+    """How the changed area is divided over the categories."""
+    total = table["Area (ha)"].sum()
+    if total == 0:
+        st.info("No change was found in these categories.")
+        return
+    figure = go.Figure(go.Pie(
+        labels=table["Category"], values=table["Area (ha)"], hole=0.6, sort=False, direction="clockwise",
+        marker={"colors": [CLASS_COLORS[c] for c in chosen], "line": {"color": "#07090c", "width": 3}},
+        texttemplate="%{percent:.0%}", textposition="outside", hovertemplate="%{label}: %{value:,.1f} ha<extra></extra>"))
+    figure.update_layout(
+        height=300, margin={"l": 30, "r": 30, "t": 30, "b": 10}, legend={"orientation": "h", "y": -0.08},
+        annotations=[{"text": f"<b>{total:,.0f} ha</b><br>changed", "showarrow": False, "font": {"size": 18}}])
+    st.plotly_chart(figure, width="stretch", config={"displayModeBar": False}, key="pie")
 
 
 def show_indicators(result: dict, context: dict) -> None:

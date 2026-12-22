@@ -140,7 +140,7 @@ def start_app_with_practice():
 def test_prepared_area_run(raw_dir, monkeypatch):
     monkeypatch.setattr(datasets.list_study_areas, "__defaults__", (raw_dir,))
     app = start_app()
-    next(radio for radio in app.radio if radio.label == "Images").set_value("Prepared study area").run()
+    next(radio for radio in app.radio if radio.label == "Images").set_value("Prepared area").run()
     app = run_button(app).click().run()
     assert not app.exception
     assert app.header[0].value == "My Town"

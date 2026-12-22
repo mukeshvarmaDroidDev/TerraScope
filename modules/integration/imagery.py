@@ -3,12 +3,15 @@
 It never invents dates, cloud values or images. If a service is not available,
 it raises ImageryError with a message for the user.
 """
+import hashlib
 import importlib
+import json
 import math
 import os
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -20,10 +23,13 @@ from pyproj import Geod
 from rasterio.features import geometry_mask
 from rasterio.warp import transform_geom
 
-# Earth Engine sends at most 32 MB per direct download. Five decimal bands of
-# Earth Engine sends at most 32 MB at once. 9 x 9 km with 5 bands of 64-bit numbers fits.
-MAX_SIDE_KM = 9
-MIN_SIDE_KM = 0.5
+from config.settings import MAX_IMAGE_SIZE
+from modules.integration import open_archive
+
+MIN_SIDE_KM = 0.1
+# Earth Engine sends at most 32 MB at once: 5 bands x 4 bytes x 1.4 million pixels = 28 MB.
+# Our own limit for the longest side is MAX_IMAGE_SIZE. A larger area gets larger pixels.
+MAX_PIXELS = 1_400_000
 
 # Place search uses the free OpenStreetMap service. Its rules: at most one request
 # per second for the whole app, a real app name, no search while typing, and keep
@@ -35,6 +41,10 @@ _last_place_request = 0.0
 
 # A public list of Sentinel-2 images. It needs no account.
 SCENE_URL = "https://earth-search.aws.element84.com/v1/search"
+ARCHIVE_FILES = (*open_archive.BAND_FILES.values(), "scl", "visual")
+
+# Where the two images come from
+OPEN_ARCHIVE, EARTH_ENGINE = "Open archive (no login)", "Google Earth Engine"
 
 
 class ImageryError(Exception):
@@ -95,11 +105,16 @@ def area_details(geometry: dict) -> dict:
 def area_problem(details: dict) -> str | None:
     """Why this area cannot be downloaded, or None if it is fine."""
     size = f"{details['width_km']:.1f} x {details['height_km']:.1f} km"
-    if max(details["width_km"], details["height_km"]) > MAX_SIDE_KM:
-        return f"The area is too large ({size}). The limit is {MAX_SIDE_KM} x {MAX_SIDE_KM} km."
     if min(details["width_km"], details["height_km"]) < MIN_SIDE_KM:
         return f"The area is too small ({size}). Each side needs at least {MIN_SIDE_KM} km."
     return None
+
+
+def pixel_size(details: dict) -> int:
+    """Metres per pixel: 10 for a normal area, more for a large one so the download fits."""
+    width, height = details["width_km"] * 1000, details["height_km"] * 1000
+    return max(10, math.ceil(math.sqrt(width * height / MAX_PIXELS)),
+               math.ceil(max(width, height) / (MAX_IMAGE_SIZE - 50)))
 
 
 # ---------------------------------------------------------------- available images
@@ -115,14 +130,45 @@ def search_scenes(bbox: tuple, start: date, end: date, max_cloud: int) -> list[d
         scenes.append({
             "id": item["id"], "date": details["datetime"][:10],
             "cloud": details.get("eo:cloud_cover"),
-            "thumbnail": item.get("assets", {}).get("thumbnail", {}).get("href"),
+            "files": {name: asset["href"] for name, asset in item.get("assets", {}).items()
+                      if name in ARCHIVE_FILES and "href" in asset},
+            # Since 2022 ESA adds 1000 to every value. The archive usually removes it again and says so.
+            "offset": -0.1 if (float(details.get("s2:processing_baseline") or 0) >= 4
+                               and not details.get("earthsearch:boa_offset_applied")) else 0.0,
         })
     return sorted(scenes, key=lambda scene: (scene["date"], scene["id"]))
 
 
+def search_scenes_for(bbox: tuple, periods: dict, max_cloud: int) -> dict:
+    """search_scenes() for several periods at the same time."""
+    with ThreadPoolExecutor() as pool:
+        jobs = {name: pool.submit(search_scenes, bbox, *period, max_cloud) for name, period in periods.items()}
+        return {name: job.result() for name, job in jobs.items()}
+
+
 # ---------------------------------------------------------------- Earth Engine (Member 2)
-def _load_downloader():
-    """Member 2's download function. Raises ImageryError if it cannot be used yet."""
+def sign_in_server(module) -> None:
+    """Sign in with a service account, for the public website.
+
+    On a laptop nothing happens here: Member 2's code uses the login of
+    `earthengine authenticate`. A website has no such login, so its private settings
+    hold a key for a service account (a Google login made for programs).
+    """
+    key = os.environ.get("GEE_SERVICE_ACCOUNT")
+    if not key:
+        return
+    try:
+        account = json.loads(key)
+        login = module.ee.ServiceAccountCredentials(account["client_email"], key_data=key)
+        module.ee.Initialize(login, project=os.environ.get("GEE_PROJECT") or account["project_id"])
+    except Exception as error:  # never show the key or parts of it
+        raise ImageryError("The website could not sign in to Earth Engine. Check the service account "
+                           f"settings ({type(error).__name__}).") from None
+    module.initialize_ee = lambda project_id=None: None  # already signed in
+
+
+def _check_downloader():
+    """Member 2's module. Raises ImageryError if it cannot be used yet."""
     try:
         module = importlib.import_module("modules.data.gee_acquisition")
     except ModuleNotFoundError as error:
@@ -132,13 +178,25 @@ def _load_downloader():
                            "pip install -r requirements-gee.txt") from error
     if not hasattr(module, "download_sentinel2_pair"):
         raise ImageryError("Live download is not connected yet. Member 2's function is missing.")
+    return module
+
+
+def _load_downloader():
+    module = _check_downloader()
+    sign_in_server(module)
     return module.download_sentinel2_pair
+
+
+def best_service() -> str:
+    """Earth Engine is faster and is used when this computer has a login for it."""
+    signed_in = os.environ.get("GEE_PROJECT") or os.environ.get("GEE_SERVICE_ACCOUNT")
+    return EARTH_ENGINE if signed_in and live_download_problem() is None else OPEN_ARCHIVE
 
 
 def live_download_problem() -> str | None:
     """Why live download cannot run, or None if it is ready."""
     try:
-        _load_downloader()
+        _check_downloader()
     except ImageryError as error:
         return str(error)
     return None
@@ -150,21 +208,58 @@ def utm_crs(bbox: tuple) -> str:
     return f"EPSG:{(326 if (bbox[1] + bbox[3]) / 2 >= 0 else 327)}{zone:02d}"
 
 
-def download_pair(geometry: dict, before: tuple[date, date], after: tuple[date, date], folder: Path) -> dict:
-    """Download both images with Member 2's function and keep only the drawn shape."""
-    download = _load_downloader()
-    bbox = area_details(geometry)["bbox"]
+def download_pair(geometry: dict, before: tuple[date, date], after: tuple[date, date], library: Path,
+                  service: str = EARTH_ENGINE) -> dict:
+    """Get both images and keep only the drawn shape.
+
+    service   Earth Engine uses Member 2's function and needs a login. The open archive
+              reads the same ESA images without a login.
+
+    The same area and dates give the same folder name, so a second run uses the
+    saved images and starts at once.
+    """
+    area = area_details(geometry)
+    bbox, scale = area["bbox"], pixel_size(area)
     # Earth Engine leaves out the end date, so ask for one day more.
     periods = [(str(start), str(end + timedelta(days=1))) for start, end in (before, after)]
+    name = hashlib.sha1(json.dumps([geometry, periods, service], sort_keys=True).encode()).hexdigest()[:16]
+    folder = Path(library) / f"live_{name}"
+    ready = folder / "ready.json"  # written last, so an interrupted download is never used
+    if ready.exists():
+        details = json.loads(ready.read_text(encoding="utf-8"))
+        return {"before_path": folder / details["files"][0], "after_path": folder / details["files"][1],
+                "details": details["details"], "saved": True}
+
+    download = _load_downloader() if service == EARTH_ENGINE else None
+    folder.mkdir(parents=True, exist_ok=True)
     try:
-        details = download(bbox, *periods, output_dir=folder, crs=utm_crs(bbox),
-                           project_id=os.environ.get("GEE_PROJECT") or os.environ.get("EE_PROJECT"))
+        if download:
+            details = download(bbox, *periods, output_dir=folder, crs=utm_crs(bbox), scale=scale,
+                               project_id=os.environ.get("GEE_PROJECT") or os.environ.get("EE_PROJECT"))
+        else:
+            scenes = search_scenes_for(bbox, {"before": before, "after": after}, 70)
+            details = open_archive.download_pair(bbox, scenes["before"], scenes["after"], folder, utm_crs(bbox), scale)
         paths = Path(details["before_file"]), Path(details["after_file"])
         for path in paths:
             keep_inside(path, geometry)
     except Exception as error:
-        raise ImageryError(f"The Earth Engine download failed: {error}") from error
-    return {"before_path": paths[0], "after_path": paths[1], "details": details}
+        advice = " Try a smaller area or shorter periods." if scale > 10 else ""
+        raise ImageryError(f"The download from {service} failed: {error}{advice}") from error
+    details = {key: value for key, value in details.items() if not key.endswith("_file")}
+    ready.write_text(json.dumps({"files": [path.name for path in paths], "details": details}), encoding="utf-8")
+    return {"before_path": paths[0], "after_path": paths[1], "details": details, "saved": False}
+
+
+def get_farmland(geometry: dict, folder: Path) -> Path | None:
+    """The farmland map of the area, or None if it cannot be read. It is optional."""
+    path = Path(folder) / "cropland.tif"
+    if path.exists():
+        return path
+    try:
+        return open_archive.farmland(area_details(geometry)["bbox"], path)
+    except Exception:  # without it the app still works: farmland change is "not analysed"
+        path.unlink(missing_ok=True)
+        return None
 
 
 def keep_inside(path: Path, geometry: dict) -> None:

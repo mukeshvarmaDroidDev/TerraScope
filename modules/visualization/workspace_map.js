@@ -1,18 +1,24 @@
-/* The workspace map. Python sends data; this file draws it and sends back the drawn shape.
+/* The workspace map. Python sends data; this file draws it and sends back what the user did.
+   (Python joins area_viewer.js and this file into one script.)
 
    data.aoi       the selected area (GeoJSON) or null
    data.focus     {id, bounds}: move the map there once, when id changes
+   data.places    {query, list, error}: answer of the last place search
    data.result    pictures of the last analysis, or null
-   data.classes   [{id, name, color}] for the legend
+   data.classes   [{id, name, color, size, skipped}]
+   data.area      what the area viewer shows, or null
    data.demo      text of the demo label, or null                                         */
 
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const BASEMAPS = {
-  Satellite: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    { attribution: "Background: Esri, Maxar, Earthstar Geographics", maxZoom: 18 }],
+  Satellite: [ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Esri, Maxar, Earthstar Geographics", maxZoom: 19, maxNativeZoom: 18 }],
   Streets: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png",
     { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19 }],
+  Terrain: [ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "Terrain: Esri and its data partners", maxZoom: 19, maxNativeZoom: 18 }],
   "No background": null,
 };
+const SMOOTH = { keepBuffer: 4, updateWhenZooming: false, detectRetina: false };  // keep map pieces around the screen ready
+const NAMES = [ESRI + "Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"];
 const SHAPE = { color: "#ffd24a", weight: 2.5, fillOpacity: 0.06 };
 
 function loadOnce(tag, attributes) {   // our own copies of the map tools, from static/
@@ -40,41 +46,57 @@ async function build(root) {
   await Promise.all(["leaflet.js", "globe.js"].map(name => loadOnce("script", { src: "app/static/" + name })));
   await loadOnce("script", { src: "app/static/leaflet-geoman.min.js" });
 
+  for (const host of ["server.arcgisonline.com", "wayback.maptiles.arcgis.com", "metadata.maptiles.arcgis.com"])
+    document.head.append(Object.assign(document.createElement("link"), { rel: "preconnect", href: "https://" + host }));  // connect early, so the first map pieces come faster
+
   const find = selector => root.querySelector(selector);
   const map = L.map(find(".tsm-map"), { zoomControl: false, minZoom: 3, worldCopyJump: true }).setView([21, 79], 5);
   L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   root.map = map;
-  const land = flyToIndia(root, map);           // the opening flight; land() ends it early
   new ResizeObserver(() => map.invalidateSize({ animate: false })).observe(root);
-  ["before", "after", "change"].forEach((name, i) => { map.createPane(name).style.zIndex = 410 + i * 10; });
-  map.getPane("change").style.pointerEvents = "none";
+  map.createPane("change").style.zIndex = 420;
+  map.createPane("names").style.zIndex = 430;
+  ["change", "names"].forEach(name => { map.getPane(name).style.pointerEvents = "none"; });
 
   // ---- background
-  let base = null;
+  let base = null, names = null, wantNames = true;
+  const setNames = () => {                      // streets and terrain already contain names
+    names?.remove(); names = null;
+    if (wantNames && root.baseName === "Satellite") names = L.layerGroup(NAMES.map(url => L.tileLayer(url, { pane: "names", maxZoom: 19, maxNativeZoom: 18 }))).addTo(map);
+  };
   const setBase = name => {
-    base?.remove(); base = null;
-    if (BASEMAPS[name]) base = L.tileLayer(...BASEMAPS[name]).addTo(map).bringToBack();
+    const old = base;
+    root.baseName = name; base = null;
+    if (BASEMAPS[name]) {
+      base = L.tileLayer(BASEMAPS[name][0], { ...SMOOTH, ...BASEMAPS[name][1] }).addTo(map).bringToBack();
+      if (old) { const done = () => old.remove(); base.once("load", done); setTimeout(done, 4000); }  // no black flash
+    } else old?.remove();
+    setNames();
   };
   setBase("Satellite");
+  const viewer = createViewer(root);
+  const measure = addMeasure(map, find(".tsm-tools [data-tool=measure]"), find(".tsm-note"));
+  const land = flyToIndia(root, map, base);     // the opening flight; land() ends it early
 
   // ---- drawing the area
-  let shape = null, shapeText = "null";
+  let shape = null, shapeText = "null", freehand = false;
   map.pm.setGlobalOptions({ allowSelfIntersection: false, pathOptions: SHAPE, templineStyle: SHAPE, hintlineStyle: { ...SHAPE, dashArray: "5 5" } });
-  const tool = name => find(`[data-tool="${name}"]`);
-  const stopTools = () => { map.pm.disableDraw(); shape?.pm.disable(); refreshTools(); };
+  const tool = name => find(`.tsm-tools [data-tool="${name}"]`);
+  const stopTools = () => { map.pm.disableDraw(); shape?.pm.disable(); setFreehand(false); measure.clear(); refreshTools(); };
   const refreshTools = () => {
-    const drawing = map.pm.globalDrawModeEnabled() ? map.pm.Draw.getActiveShape() : null;
-    tool("rectangle").classList.toggle("on", drawing === "Rectangle");
-    tool("polygon").classList.toggle("on", drawing === "Polygon");
-    tool("edit").classList.toggle("on", !!shape?.pm.enabled());
+    const drawing = freehand ? "Freehand" : map.pm.globalDrawModeEnabled() ? map.pm.Draw.getActiveShape() : null;
+    for (const [name, value] of [["rectangle", "Rectangle"], ["polygon", "Polygon"], ["freehand", "Freehand"]]) tool(name).setAttribute("aria-pressed", String(drawing === value));
+    tool("edit").setAttribute("aria-pressed", String(!!shape?.pm.enabled()));
     tool("edit").disabled = tool("clear").disabled = !shape;
     const hint = find(".tsm-hint");
-    hint.hidden = !(drawing || root.data.canDraw && !shape || shape?.pm.enabled());
+    hint.hidden = measure.on || !(drawing || root.data.canDraw && !shape || shape?.pm.enabled());
     hint.textContent = drawing === "Rectangle" ? "Click one corner, then the opposite corner."
       : drawing === "Polygon" ? "Click each corner. Click the first one again to finish."
+      : drawing === "Freehand" ? "Hold the mouse button and draw around your area."
       : shape?.pm.enabled() ? "Drag the corners. Press the edit tool again to finish."
-      : "Zoom to your place, then draw the area with the rectangle or polygon tool.";
+      : "Search for a place, then draw around your area with the freehand tool.";
+    find(".tsm-view").hidden = !root.data.area || !!drawing;
   };
   const round = value => Math.round(value * 1e6) / 1e6;
   const sendShape = () => {
@@ -90,142 +112,172 @@ async function build(root) {
     if (shape) { shape.setStyle?.(SHAPE); shape.on("pm:edit pm:update pm:markerdragend", sendShape); }
     refreshTools();
   };
-  map.on("pm:create", event => { setShape(event.layer); sendShape(); });
+  map.on("pm:create", event => { if (event.shape === "Rectangle" || event.shape === "Polygon") { openNext = true; setShape(event.layer); sendShape(); } });
   map.on("pm:drawstart pm:drawend", () => setTimeout(refreshTools));
-  const draw = name => { const active = map.pm.Draw.getActiveShape(); stopTools(); if (active !== name) map.pm.enableDraw(name); };
+  const draw = name => { const active = map.pm.Draw.getActiveShape(), on = map.pm.globalDrawModeEnabled(); stopTools(); if (!on || active !== name) map.pm.enableDraw(name); };
+
+  // freehand: collect points while the button is down, then keep only the ones that matter
+  const surface = map.getContainer();
+  let trail = null, path = null;
+  const setFreehand = on => {
+    freehand = on; surface.classList.toggle("tsm-cross", on);
+    on ? map.dragging.disable() : map.dragging.enable();
+    trail = null; path?.remove(); path = null;
+  };
+  surface.addEventListener("pointerdown", event => {
+    if (!freehand || event.button) return;
+    event.preventDefault(); surface.setPointerCapture(event.pointerId);
+    trail = [map.mouseEventToContainerPoint(event)];
+    path = L.polyline([map.containerPointToLatLng(trail[0])], { ...SHAPE, interactive: false, pmIgnore: true }).addTo(map);
+  });
+  surface.addEventListener("pointermove", event => {
+    if (!trail) return;
+    const point = map.mouseEventToContainerPoint(event);
+    if (point.distanceTo(trail.at(-1)) < 4) return;
+    trail.push(point); path.addLatLng(map.containerPointToLatLng(point));
+  });
+  surface.addEventListener("pointerup", () => {
+    if (!trail) return;
+    const points = L.LineUtil.simplify(trail, 1.2).map(point => map.containerPointToLatLng(point));
+    setFreehand(false);
+    if (points.length < 4) { setFreehand(true); return; }  // only a click: let the user try again
+    openNext = true;
+    setShape(L.polygon(points, { ...SHAPE, pmIgnore: false }).addTo(map)); sendShape();
+  });
+
   const actions = {
     in: () => map.zoomIn(), out: () => map.zoomOut(),
     rectangle: () => draw("Rectangle"), polygon: () => draw("Polygon"),
+    freehand: () => { const on = freehand; stopTools(); setFreehand(!on); refreshTools(); },
     edit: () => { const on = shape.pm.enabled(); stopTools(); if (!on) shape.pm.enable({ allowSelfIntersection: false }); else sendShape(); refreshTools(); },
     clear: () => { stopTools(); setShape(null); sendShape(); },
   };
-  root.querySelectorAll("[data-tool]").forEach(button => button.onclick = () => actions[button.dataset.tool]());
+  for (const [name, action] of Object.entries(actions)) tool(name).onclick = action;
+  const toggleMeasure = tool("measure").onclick;
+  tool("measure").onclick = () => { map.pm.disableDraw(); shape?.pm.disable(); setFreehand(false); toggleMeasure(); refreshTools(); };
 
   // ---- status bar
   map.on("mousemove", ({ latlng }) => { const p = latlng.wrap(); find(".tsm-bar").textContent = `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`; });
 
-  // ---- result pictures and the layer panel
-  const layers = { before: null, after: null, classes: {} };
-  let split = null, resultId = null;           // split = position of the compare line, 0 to 1
-  const clip = () => {                          // cut both images at the line
-    const top = map.containerPointToLayerPoint([0, 0]), end = map.containerPointToLayerPoint(map.getSize());
-    const x = top.x + (split ?? 0) * map.getSize().x;
-    const cut = (name, left, right) => { map.getPane(name).style.clip = split === null ? "" : `rect(${top.y}px,${right}px,${end.y}px,${left}px)`; };
-    cut("before", top.x, x); cut("after", x, end.x);
-    find(".tsm-split").hidden = split === null;
-    if (split !== null) {
-      find(".tsm-line").style.left = split * 100 + "%";
-      find(".tsm-old").style.right = (1 - split) * 100 + 3 + "%"; find(".tsm-new").style.left = split * 100 + 3 + "%";
+  // ---- place search
+  const form = find(".tsm-search"), input = form.querySelector("input"), list = find(".tsm-places");
+  let asked = null;
+  const goTo = bounds => map.flyToBounds(bounds, { maxZoom: 15, duration: 1.6 });
+  form.onsubmit = event => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    land();
+    const place = text.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+    if (place && Math.abs(place[1]) <= 85 && Math.abs(place[2]) <= 180) {   // coordinates need no search
+      list.hidden = true; map.flyTo([+place[1], +place[2]], 14, { duration: 1.6 }); return;
     }
+    asked = text; form.classList.add("busy"); list.hidden = true;
+    root.send("search", { text, time: Date.now() });
   };
-  map.on("move zoomend resize", clip);
-  const line = find(".tsm-line");
-  line.onpointerdown = event => { line.setPointerCapture(event.pointerId); map.dragging.disable(); };
-  line.onpointermove = event => {
-    if (!line.hasPointerCapture(event.pointerId)) return;
-    const box = root.getBoundingClientRect();
-    split = Math.min(0.98, Math.max(0.02, (event.clientX - box.left) / box.width)); clip();
+  const showPlaces = places => {
+    if (!places || places.query !== asked) return;
+    asked = null; form.classList.remove("busy");
+    if (places.error || !places.list.length) {
+      list.innerHTML = "<p></p>"; list.firstChild.textContent = places.error || "No place found. Try another spelling, or add the state or country.";
+      list.hidden = false; return;
+    }
+    list.replaceChildren(...places.list.map(place => {
+      const button = document.createElement("button"), [name, ...rest] = place.name.split(", ");
+      button.type = "button"; button.innerHTML = "<b></b><small></small>";
+      button.firstChild.textContent = name; button.lastChild.textContent = rest.join(", ");
+      button.onclick = () => { list.hidden = true; goTo(place.bounds); };
+      return button;
+    }), Object.assign(document.createElement("em"), { textContent: "Search: OpenStreetMap contributors" }));
+    list.hidden = places.list.length < 2;
+    goTo(places.list[0].bounds);
   };
-  line.onpointerup = () => map.dragging.enable();
-  line.onkeydown = event => {
-    const step = { ArrowLeft: -0.03, ArrowRight: 0.03 }[event.key];
-    if (step) { event.preventDefault(); split = Math.min(0.98, Math.max(0.02, split + step)); clip(); }
-  };
+  map.on("click", () => { list.hidden = true; });
 
-  const show = (layer, visible) => { if (layer) visible ? layer.addTo(map) : layer.remove(); };
+  // ---- layer panel
+  const layers = {};
+  let resultId = null;
   const element = (tag, properties = {}, ...children) => { const node = Object.assign(document.createElement(tag), properties); node.append(...children); return node; };
-  const check = (text, layer, on, type = "checkbox", swatch = null, name = "") => {
-    const input = element("input", { type, checked: on, name });
+  const check = (text, on, change, type = "checkbox", swatch = null) => {
+    const input = element("input", { type, checked: on, name: type === "radio" ? "tsm-base" : "" });
+    input.onchange = () => change(input.checked);
     const label = element("label", {}, input);
     if (swatch) { const box = element("span", { className: "tsm-swatch" }); box.style.background = swatch; label.append(box); }
     label.append(text);
-    return [label, input];
+    return label;
   };
   const panel = result => {
     const body = find(".tsm-body");
-    body.replaceChildren();
-    if (result) {
-      if (layers.before && layers.after) {
-        body.append(element("h4", { textContent: "Satellite images" }));
-        const [a, before] = check("Before", 0, false), [b, after] = check("After", 0, true);
-        before.onchange = () => show(layers.before, before.checked); after.onchange = () => show(layers.after, after.checked);
-        const compare = element("button", { className: "tsm-compare", textContent: "Compare before and after" });
-        compare.onclick = () => {
-          split = split === null ? 0.5 : null; compare.classList.toggle("on", split !== null);
-          compare.textContent = split === null ? "Compare before and after" : "Stop comparing";
-          before.checked = split !== null; after.checked = true; before.disabled = after.disabled = split !== null;
-          show(layers.before, before.checked); show(layers.after, true); clip();
-        };
-        body.append(a, b, compare);
-      }
-      body.append(element("h4", { textContent: "Detected changes" }));
-      root.data.classes.forEach(({ id, name, color }) => {
-        if (result.skipped.includes(id)) { body.append(element("label", { textContent: `${name}: not analysed` })); return; }
-        const [label, input] = check(name, 0, true, "checkbox", color);
-        input.onchange = () => show(layers.classes[id], input.checked);
-        body.append(label);
-      });
-      const strength = element("input", { type: "range", min: 10, max: 100, value: 75, ariaLabel: "Strength of the change colours" });
-      const apply = () => { map.getPane("change").style.opacity = strength.value / 100; };
-      strength.oninput = apply; apply();
-      body.append(element("h4", { textContent: "Colour strength" }), strength);
-    }
-    body.append(element("h4", { textContent: "Background" }));
-    Object.keys(BASEMAPS).forEach(name => {
-      const [label, input] = check(name, 0, name === (root.baseName || "Satellite"), "radio", null, "tsm-base");
-      input.onchange = () => { root.baseName = name; setBase(name); };
-      body.append(label);
+    body.replaceChildren(element("h4", { textContent: "Background" }));
+    Object.keys(BASEMAPS).forEach(name => body.append(check(name, name === root.baseName, () => setBase(name), "radio")));
+    body.append(check("Place names", wantNames, on => { wantNames = on; setNames(); }));
+    if (!result) return;
+    body.append(element("h4", { textContent: "Detected changes" }));
+    root.data.classes.forEach(({ id, name, color, skipped }) => {
+      if (skipped) { body.append(element("label", { textContent: `${name}: not analysed` })); return; }
+      body.append(check(name, true, on => on ? layers[id].addTo(map) : layers[id].remove(), "checkbox", color));
     });
+    const strength = element("input", { type: "range", min: 10, max: 100, value: 80, ariaLabel: "Strength of the change colours" });
+    const apply = () => { map.getPane("change").style.opacity = strength.value / 100; };
+    strength.oninput = apply; apply();
+    body.append(element("h4", { textContent: "Colour strength" }), strength);
   };
   const toggle = find(".tsm-layers > button");
   toggle.onclick = () => { const body = find(".tsm-body"); body.hidden = !body.hidden; toggle.ariaExpanded = String(!body.hidden); };
-  if (root.clientWidth < 600) toggle.click();
+  if (root.clientWidth < 700) toggle.click();
+
+  // ---- the area viewer
+  let openNext = false;                         // open the viewer when Python answers
+  const openViewer = () => { const { area, classes, demo } = root.data; if (area) viewer.open({ ...area, classes, demo }); };
+  find(".tsm-view").onclick = openViewer;
 
   // ---- called every time Python sends new data
-  let focusId = null;
+  let focusId = null, first = true;
   root.update = data => {
     const text = JSON.stringify(data.aoi ?? null);
     if (text !== shapeText) {                   // the area was changed by Python
       shapeText = text; stopTools();
       setShape(data.aoi ? L.geoJSON(data.aoi, { style: SHAPE, pmIgnore: false }).getLayers()[0].addTo(map) : null);
     }
-    ["rectangle", "polygon", "edit", "clear"].forEach(name => { tool(name).hidden = !data.canDraw; });
-    find(".tsm-tools hr").hidden = !data.canDraw;
-    if (data.result?.id !== resultId || !resultId && !find(".tsm-body").children.length) {
-      resultId = data.result?.id;
-      [layers.before, layers.after, ...Object.values(layers.classes)].forEach(layer => layer?.remove());
-      layers.before = layers.after = null; layers.classes = {}; split = null; clip();
-      if (data.result) {
-        const { bounds, images, classes } = data.result;
-        const add = (url, pane) => L.imageOverlay(url, bounds, { pane });
-        if (images.before) { layers.before = add(images.before, "before"); layers.after = add(images.after, "after").addTo(map); }
-        for (const [id, url] of Object.entries(classes)) layers.classes[id] = add(url, "change").addTo(map);
-      }
+    ["rectangle", "polygon", "freehand", "edit", "clear"].forEach(name => { tool(name).hidden = !data.canDraw; });
+    const id = data.result?.id ?? null;
+    if (id !== resultId || first) {
+      Object.values(layers).forEach(layer => layer.remove());
+      Object.keys(layers).forEach(key => delete layers[key]);
+      if (data.result) for (const [key, url] of Object.entries(data.result.fill))
+        layers[key] = L.imageOverlay(url, data.result.bounds, { pane: "change", className: "tsv-sharp" }).addTo(map);
       panel(data.result);
+      if (id && !first) openNext = true;        // a new result: show it at once
+      resultId = id;
     }
     find(".tsm-demo").hidden = !data.demo; find(".tsm-demo").textContent = data.demo || "";
     if (data.focus && data.focus.id !== focusId) {
       focusId = data.focus.id; land();
-      // leave room for the toolbar on the left and the layer panel on the right
-      const wide = root.clientWidth > 700;
-      map.fitBounds(data.focus.bounds, { paddingTopLeft: [wide ? 60 : 20, 20], paddingBottomRight: [wide ? 255 : 20, 50], maxZoom: 16 });
+      map.fitBounds(data.focus.bounds, { padding: [60, 60], maxZoom: 16 });
     }
+    showPlaces(data.places);
     refreshTools();
+    if (openNext && data.area && JSON.stringify(data.area.shape ?? null) === shapeText) { openNext = false; openViewer(); }
+    first = false;
   };
 }
 
 /* Start with the whole Earth, fly to India, then fade into the real map.
    Skipped when the user already has a place, an area or a result to look at. */
-function flyToIndia(root, map) {
+function flyToIndia(root, map, base) {
   const canvas = root.querySelector(".tsm-globe"), { focus, aoi, result } = root.data;
   if (focus || aoi || result) return () => {};
   let globe = null, landed = false;
+  const mapReady = new Promise(done => { base.once("load", done); setTimeout(done, 7000); });  // all map pieces are there
   const land = () => {
     if (landed) return;
     landed = true; clearTimeout(limit);
     globe?.finish();
-    root.classList.remove("flying"); canvas.classList.add("away");
-    setTimeout(() => { globe?.stop(); canvas.hidden = true; }, 1000);
+    mapReady.then(() => {
+      canvas.classList.add("away");             // a slow fade; both show the same place at the same size
+      setTimeout(() => root.classList.remove("flying"), 900);
+      setTimeout(() => { globe?.stop(); canvas.hidden = true; }, 2000);
+    });
   };
   const limit = setTimeout(land, 12000);        // never keep the user waiting if something fails
   root.classList.add("flying"); canvas.hidden = false;

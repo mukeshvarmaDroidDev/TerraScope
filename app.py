@@ -11,7 +11,7 @@ st.set_page_config(page_title=APP_TITLE, page_icon=str(theme.STATIC_DIR / "logo_
 
 # Streamlit forgets a widget's value when its page closes. Saving it again keeps
 # the user's choice while they visit other pages.
-for key in ("image_source", "study_area", "before_period", "after_period"):
+for key in ("image_source", "study_area", "before_period", "after_period", "service"):
     if key in st.session_state:
         st.session_state[key] = st.session_state[key]
 

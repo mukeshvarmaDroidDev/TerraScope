@@ -7,7 +7,7 @@ from pathlib import Path
 from config.settings import PROCESSED_DIR, PROJECT_ROOT, RAW_DIR
 
 # The four ways to choose images in the workspace
-DRAW, PREPARED = "Draw an area", "Prepared study area"
+DRAW, PREPARED = "Draw an area", "Prepared area"
 UPLOAD, PRACTICE = "Upload images", "Practice data"
 
 PERIOD_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$")

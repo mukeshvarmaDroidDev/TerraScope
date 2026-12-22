@@ -55,7 +55,7 @@ export GEE_PROJECT=your-project-id          # macOS
 $env:GEE_PROJECT = "your-project-id"        # Windows PowerShell
 ```
 
-Then start the app from the same window. Never put the project login or keys in Git. A drawn area can be up to 9 x 9 km, because of the Earth Engine download limit.
+Then start the app from the same window. Never put the project login or keys in Git. Each side of a drawn area needs at least 0.1 km. There is no upper limit, but above about 12 km the app uses pixels larger than 10 m, because Earth Engine sends at most 32 MB at once.
 
 **Check available images** needs no login. It uses the public Earth Search catalogue. Place search uses OpenStreetMap Nominatim, which allows one search per second for the whole app ([policy](https://operations.osmfoundation.org/policies/nominatim/)).
 
