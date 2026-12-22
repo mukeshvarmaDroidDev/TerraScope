@@ -8,3 +8,4 @@ pyproj
 plotly
 reportlab
 pytest
+pypdfium2

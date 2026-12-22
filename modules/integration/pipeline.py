@@ -11,6 +11,7 @@ import rasterio
 
 from config.settings import BANDS, CLASSES, NODATA_CLASS, PROCESSED_DIR
 from modules.integration import placeholders
+from modules.integration.input_checks import InputError, check_inputs
 
 # function name: (file that should contain it, owner)
 TEAM_FUNCTIONS = {
@@ -111,15 +112,26 @@ def run_pipeline(before_path, after_path, cropland_path=None, reference_path=Non
     analysis fails, the map is still useful, so 'analysis' is None and a
     warning explains why.
     """
-    for path in (before_path, after_path):
-        if not Path(path).exists():
-            raise PipelineError(f"Image not found: {path}")
+    used, warnings = [], []
+
+    on_progress("Checking images")
+    try:
+        warnings += check_inputs(before_path, after_path)
+    except InputError as error:
+        raise PipelineError(str(error)) from error
+
+    # These two files are optional, so a missing one must not stop the analysis.
+    if cropland_path is not None and not Path(cropland_path).is_file():
+        warnings.append("The cropland map was not found, so it was not used.")
+        cropland_path = None
+    if reference_path is not None and not Path(reference_path).is_file():
+        warnings.append("The labelled points were not found, so accuracy was not measured.")
+        reference_path = None
+
     if run_dir is None:  # a new folder per run, so results are never overwritten
         run_dir = PROCESSED_DIR / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
-
-    used, warnings = [], []
 
     def step(name, check, *args):
         function, is_placeholder = load_function(name)
