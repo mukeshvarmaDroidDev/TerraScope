@@ -1,6 +1,6 @@
 # Integration Contract: TerraScope
 
-**Version:** 1.3 (draft until all four members approve, see section 10)
+**Version:** 1.3 (approved 2026-12-22, see section 10)
 
 This file is the single source of truth for how the modules communicate.
 If code and this file disagree, fix the code or agree on a new version of this file.
@@ -227,12 +227,11 @@ If steps 3 or 4 fail, the run stops. If step 5 fails, the dashboard still shows 
 
 To change this file, tell all members, agree, update the version, then change the code.
 
-| Member | Name | Approved (date) |
-|---|---|---|
-| 1 | | |
-| 2 | | |
-| 3 | | |
-| 4 | | |
+| Version | Approved by | On behalf of | Date |
+|---|---|---|---|
+| 1.3 | Member 1 (Team Lead) | Members 1, 2, 3 and 4 | 2026-12-22 |
+
+This is a team approval recorded by the Team Lead. Members 2, 3 and 4 have not signed individually.
 
 ## 11. Clarifications (v1.1)
 
