@@ -98,6 +98,7 @@
   width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #07090c; font-size: 26px; line-height: 1; box-shadow: 0 2px 10px #0009; }
 .tsv-tag { position: absolute; z-index: 2; background: #07090ce0; padding: 4px 11px; border-radius: 6px; pointer-events: none; }
 .tsv-year { position: absolute; z-index: 2; top: 14px; left: 64px; font-family: "Schibsted Grotesk", sans-serif; font-weight: 800; font-size: clamp(24px, 3.4vw, 44px); letter-spacing: -0.03em; color: #fff; text-shadow: 0 2px 12px #000, 0 0 3px #000; pointer-events: none; }
+.tsv-loading { position: absolute; z-index: 4; top: 14px; left: 50%; transform: translateX(-50%); background: #07090ce0; color: #fff; padding: 6px 14px; border-radius: 6px; font-size: 14px; pointer-events: none; }
 .tsv-tools { position: absolute; z-index: 3; left: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 2px; padding: 4px; background: #0e1216f2; border: 1px solid #2f3943; border-radius: 9px; }
 .tsv-tools button { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 6px; background: none; color: #eef2f4; }
 .tsv-tools button:hover { background: #222b34; } .tsv-tools button[aria-pressed="true"] { background: #1d7f5b; }

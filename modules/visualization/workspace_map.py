@@ -43,6 +43,7 @@ VIEWER = f"""
     <div class="tsv-line" role="slider" tabindex="0" aria-label="Compare before and after" hidden></div>
     <div class="tsv-tag tsv-old">Before <b></b></div><div class="tsv-tag tsv-new">After <b></b></div>
     <div class="tsv-year" hidden></div>
+    <div class="tsv-loading" role="status" hidden>Loading the full photo</div>
     <div class="tsv-tools">
       {_tool("in", "add", "Zoom in")}{_tool("out", "remove", "Zoom out")}{_tool("fit", "fit_screen", "Show the whole area")}
       {_tool("measure", "straighten", "Measure distance and area")}{_tool("match", "palette", "Match the colours of all photos", 'aria-pressed="true"')}

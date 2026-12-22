@@ -15,8 +15,8 @@
   section { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
   section > div { display: flex; gap: 10px; align-items: center; } section > div b { font-size: 17px; }
   .map { flex: 1; min-height: 0; position: relative; background: #000; }
-  .map img { position: absolute; z-index: 900; right: 8px; bottom: 26px; width: 170px; border: 2px solid #fff; image-rendering: pixelated; }
-  .map i { position: absolute; z-index: 901; right: 88px; bottom: 106px; width: 10px; height: 10px; border: 2px solid #ffd24a; transform: translate(50%, 50%); }
+  .map img { position: absolute; z-index: 900; right: 8px; bottom: 26px; width: 220px; border: 2px solid #fff; }
+  .map i { position: absolute; z-index: 901; right: 113px; bottom: 131px; width: 9px; height: 9px; border: 2px solid #ffd24a; transform: translate(50%, 50%); }
   small { color: #a9b4bd; }
 </style>
 <header><b id="count"></b><progress id="bar"></progress><button id="back">Back</button><button id="save">Download the labels</button></header>
@@ -53,7 +53,7 @@ maps.forEach((one, i) => one.map.on("move", () => { const other = maps[1 - i].ma
 async function photo(side) {
   const { map, select } = maps[side], [id, list] = ARCHIVE[select.value], point = DATA.points[now];
   maps[side].photo?.remove();
-  maps[side].photo = L.tileLayer(PHOTO_URL(id), { maxZoom: 19, maxNativeZoom: 18, attribution: "Photos: Esri World Imagery, Maxar, Vantor" }).addTo(map);
+  maps[side].photo = sharpPhoto(id).addTo(map);
   $("day" + side).textContent = "finding the date";
   const found = await photoDate(list, [point.lat, point.lon], 17);
   if (point === DATA.points[now] && ARCHIVE[select.value][0] === id) $("day" + side).textContent = found ? "taken " + showDay(found.day) : "date unknown";

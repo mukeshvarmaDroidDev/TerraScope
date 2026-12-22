@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 23 December 2026: sharper pictures
+
+- Sharp photos use the next finer map pieces, so they are crisp on high-resolution screens. Failed pieces are loaded again
+- "Satellite images of my area" are 1000 pixels instead of 220. The 6 clearest per period are shown
+- Timeline pictures have more detail, and the popup says when a photo is still loading
+- These changes are only for looking. No measurement changed
+
 ## 23 December 2026: live data for any place
 
 - Forecast page: search any place and measure every month since 2019. Rushikonda is now only an example

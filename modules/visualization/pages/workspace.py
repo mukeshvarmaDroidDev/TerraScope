@@ -25,7 +25,7 @@ load_pictures = st.cache_data(images.area_pictures, max_entries=10, show_spinner
 def load_previews(bbox: tuple, periods: dict, limit: int) -> dict:
     """The clearest images of each period, each cut to exactly the selected area."""
     found = imagery.search_scenes_for(bbox, periods, limit)
-    clearest = {name: sorted(scenes, key=lambda scene: scene["cloud"] or 0)[:9] for name, scenes in found.items()}
+    clearest = {name: sorted(scenes, key=lambda scene: scene["cloud"] or 0)[:6] for name, scenes in found.items()}
     return {name: sorted(open_archive.previews(scenes, bbox), key=lambda scene: scene["date"])
             for name, scenes in clearest.items()}
 
@@ -162,11 +162,13 @@ def show_scenes(bbox: tuple, periods: dict) -> None:
         return
     for name, scenes in found.items():
         st.markdown(f"**{name}:** the {len(scenes)} clearest images" if scenes else f"**{name}:** no images found")
-        columns = st.columns(3)
+        columns = st.columns(2)
         for number, scene in enumerate(scenes):
             day = date.fromisoformat(scene["date"])
-            columns[number % 3].image(scene["picture"], caption=f"{day:%d %b %Y}, {scene['clear']:.0f}% clear", width="stretch")
-    st.caption("Sentinel-2 L2A, cut to your area. One pixel is 10 m.")
+            columns[number % 2].image(scene["picture"], caption=f"{day:%d %b %Y}, {scene['clear']:.0f}% clear", width="stretch",
+                                      output_format="JPEG")
+    st.caption("Move over a picture and press the corner button to see it large. Sentinel-2 L2A, cut to your area. "
+               "One pixel is 10 m, so it cannot show cars or small houses. Use the sharp photos for that.")
 
 
 def choose_drawn(where, when) -> dict:
