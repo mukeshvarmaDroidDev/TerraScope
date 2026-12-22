@@ -25,8 +25,8 @@ We use **Streamlit Community Cloud**. It is free. Netlify cannot run this app, b
 | Map, popup, sharp photos, timeline | Yes | Yes |
 | Practice data | Yes | Yes |
 | Forecast of the saved area | Yes | Yes |
-| Draw an area and analyse | Yes, from the open archive. Speed online: **not measured yet** | Yes, faster |
-| Monthly history of a new area | No | Yes |
+| Draw an area and analyse | Yes, from the open archive. Measured online: about 7 seconds for 892 ha | Yes, uses all images |
+| Monthly history and forecast of any place | Yes, from the open archive, without rain | Yes, with rain |
 | Prepared areas | No, because images are not in Git | No |
 
 ## Earth Engine online (optional)
@@ -35,7 +35,7 @@ A website cannot use your personal login. It needs a service account, which is a
 
 1. In Google Cloud, create a service account in the Earth Engine project and give it permission to use Earth Engine.
 2. Create a JSON key. **Never put this file in the project folder, in Git or in a chat.**
-3. Add the line `earthengine-api` to `requirements.txt`.
+3. The library `earthengine-api` is already in `requirements.txt`.
 4. In the settings of the online app, open **Secrets** and add:
 
 ```toml

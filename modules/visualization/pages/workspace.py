@@ -144,8 +144,8 @@ def on_search() -> None:
     st.session_state["places"] = answer
 
 
-def choose_period(place, label: str, year: int, key: str) -> tuple[date, date] | None:
-    chosen = place.date_input(label, (date(year, 1, 1), date(year, 2, 28)), min_value=FIRST_IMAGE,
+def choose_period(place, label: str, default: tuple, key: str) -> tuple[date, date] | None:
+    chosen = place.date_input(label, default, min_value=FIRST_IMAGE,
                               max_value=date.today(), format="DD/MM/YYYY", key=key)
     return chosen if len(chosen) == 2 else None  # the user has picked only the first day so far
 
@@ -183,10 +183,10 @@ def choose_drawn(where, when) -> dict:
     if problem:
         where.warning(problem)
 
-    today = date.today()
+    earlier, latest = imagery.latest_periods(date.today())
     left, right, more = when.columns([1, 1, 0.45], gap="small", vertical_alignment="bottom")
-    before = choose_period(left, "Before", 2019, "before_period")
-    after = choose_period(right, "After", today.year if today.month > 2 else today.year - 1, "after_period")
+    before = choose_period(left, "Before", earlier, "before_period")
+    after = choose_period(right, "After", latest, "after_period")
     in_order = bool(before and after and before[1] < after[0])
     name = "My study area"
     with more.popover("More", icon=":material/tune:", width="stretch"):
@@ -249,6 +249,7 @@ def run_analysis(selection: dict) -> None:
                     images_found = imagery.download_pair(*wanted, imagery.OPEN_ARCHIVE)
                     context["source"] = f"Sentinel-2 L2A, {imagery.OPEN_ARCHIVE}"
                 context["metadata"] = {"Download": images_found["details"]}
+                context["newest"] = imagery.newest_image(imagery.area_details(selection["geometry"])["bbox"])
                 inputs = {key: images_found[key] for key in ("before_path", "after_path")}
                 on_progress("Getting the farmland map")
                 inputs["cropland_path"] = imagery.get_farmland(selection["geometry"], inputs["before_path"].parent)
@@ -309,7 +310,7 @@ def map_data(selection: dict) -> dict:
                         "dates": {when: f"{start:%b %Y}" if start else context[f"{when}_label"]
                                   for when, start in zip(("before", "after"), starts)}}
     elif shape and has_photos(shape):
-        periods = selection.get("periods") or ((date(2019, 1, 1), date(2019, 2, 28)), (date.today(), date.today()))
+        periods = selection.get("periods") or imagery.latest_periods(date.today())
         data["area"] = {"title": "Selected area", "shape": shape, "pictures": None, "sharp": True,
                         "periods": {"before": middle_day(periods[0]), "after": middle_day(periods[1])}}
     elif "preview" in selection:

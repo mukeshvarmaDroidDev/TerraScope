@@ -16,11 +16,13 @@ import certifi
 import numpy as np
 import rasterio
 from rasterio.enums import Resampling
+from rasterio.features import geometry_mask
 from rasterio.transform import from_origin
 from rasterio.vrt import WarpedVRT
-from rasterio.warp import transform_bounds
+from rasterio.warp import transform_bounds, transform_geom
 
 from config.settings import BANDS
+from modules.data import time_series
 
 BAND_FILES = dict(zip(BANDS, ("blue", "green", "red", "nir", "swir16")))  # names used by the archive
 HIDDEN = [0, 1, 3, 8, 9, 10]  # no data, broken, cloud shadow, cloud, cloud, thin cloud (as Member 2 uses)
@@ -106,6 +108,74 @@ def download_pair(bbox: tuple, before_scenes: list, after_scenes: list, folder: 
     return {"before_file": str(paths[0]), "after_file": str(paths[1]), "dataset": "Sentinel-2 L2A, public archive sentinel-cogs",
             "method": "Median of the clearest images, clouds removed", "before_images": describe(used[0]),
             "after_images": describe(used[1]), "resolution_meters": scale, "crs": crs}
+
+
+# ---------------------------------------------------------------- monthly history
+MONTH_BANDS = ("green", "red", "nir", "scl")  # enough to tell plants, water and the rest apart
+DAYS_PER_MONTH = 3    # the clearest days of each month
+MONTH_PIXEL = 20      # metres; the archive holds a small copy of each image in this size, so reading is fast
+
+
+def clearest_days(scenes: list[dict]) -> list[list[dict]]:
+    """Group the images of one month by day. One day can have several files side by side."""
+    days = {}
+    for scene in scenes:
+        if all(name in scene["files"] for name in MONTH_BANDS):
+            days.setdefault(scene["date"], []).append(scene)
+    cloud = lambda day: sum(100 if scene["cloud"] is None else scene["cloud"] for scene in day) / len(day)
+    return sorted(days.values(), key=cloud)[:DAYS_PER_MONTH]
+
+
+def measure_month(month: str, scenes: list[dict], grid: dict, inside: np.ndarray, pool: ThreadPoolExecutor) -> dict:
+    """One row of the history, with the same rules as the Earth Engine version (time_series.py)."""
+    layers = []
+    jobs = [[(scene, {name: pool.submit(read_part, scene["files"][name], grid) for name in MONTH_BANDS})
+             for scene in day] for day in clearest_days(scenes)]
+    for day in jobs:
+        layer = np.full((3, *inside.shape), np.nan, "float32")
+        for scene, parts in day:
+            try:
+                *bands, clouds = (parts[name].result() for name in MONTH_BANDS)
+            except rasterio.errors.RasterioError:
+                continue  # one unreadable image must not stop the others
+            values = np.stack(bands).astype("float32")
+            hidden = np.isin(clouds, HIDDEN) | (values == 0).any(axis=0)
+            values = np.clip(values / 10_000 + scene["offset"], 0.0001, None)
+            values[:, hidden] = np.nan
+            layer = np.where(np.isfinite(layer), layer, values)
+        layers.append(layer)
+    pixel = grid["transform"].a ** 2
+    total = float(inside.sum()) * pixel
+    if not layers:
+        return time_series.make_row(month, total, 0, 0, 0, None)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # pixels that are cloudy on every day stay empty
+        green, red, nir = np.nanmedian(np.stack(layers), axis=0)
+    clear = np.isfinite(green) & inside
+    water = clear & ((green - nir) / (green + nir) >= time_series.WATER_NDWI)
+    plants = clear & ~water & ((nir - red) / (nir + red) >= time_series.VEGETATION_NDVI)
+    return time_series.make_row(month, total, *(float(part.sum()) * pixel for part in (clear, plants, water)), None)
+
+
+def monthly_series(geometry: dict, bbox: tuple, crs: str, size_m2: float, months: dict, on_progress) -> list[dict]:
+    """Measure every month. months is {"2019-01": [images]}. Rain is not in this archive, so it is None."""
+    scale = max(MONTH_PIXEL, math.ceil(math.sqrt(size_m2 / 100_000)))
+    grid = make_grid(bbox, crs, scale)
+    shape = transform_geom("EPSG:4326", crs, geometry)
+    inside = ~geometry_mask([shape], (grid["height"], grid["width"]), grid["transform"])
+    if not inside.any():  # a very thin shape: no pixel centre is inside
+        inside[:] = True
+    rows = []
+    with ThreadPoolExecutor(READERS) as pool, ThreadPoolExecutor(8) as makers:
+        jobs = [makers.submit(measure_month, month, scenes, grid, inside, pool) for month, scenes in months.items()]
+        for number, job in enumerate(jobs, 1):
+            row = job.result()
+            for name in time_series.AREAS:  # use the exact size of the shape, not the counted pixels
+                if row[name] is not None:
+                    row[name] = round(row[name] * size_m2 / (float(inside.sum()) * scale ** 2), 2)
+            rows.append(row)
+            on_progress(number, len(jobs))
+    return rows
 
 
 def preview(scene: dict, bbox: tuple, size: int = 220) -> dict:

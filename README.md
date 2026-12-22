@@ -61,7 +61,7 @@ To try the app without satellite images, choose **Practice data** and press **Ru
 
 ## Live download from Google Earth Engine
 
-Only the computer that runs the app needs this. You need a Google Cloud project that is registered for Earth Engine.
+Optional. Without it, the app uses the open archive. Only the computer that runs the app needs this. You need a Google Cloud project that is registered for Earth Engine.
 
 ```bash
 pip install -r requirements-gee.txt

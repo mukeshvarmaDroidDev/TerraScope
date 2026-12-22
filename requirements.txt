@@ -11,3 +11,4 @@ plotly
 reportlab
 pytest
 pypdfium2
+earthengine-api

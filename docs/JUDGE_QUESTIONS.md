@@ -44,6 +44,12 @@ About 10 m, one pixel. We ignore patches below 0.05 ha because most are noise.
 **What are the sharp photos?**
 Esri World Imagery. They help people understand the place. We never measure on them.
 
+**Is this only for Rushikonda?**
+No. Type any place in the app. The images and the numbers are made at that moment. Rushikonda is only our saved example.
+
+**How new is the data?**
+Sentinel-2 passes about every 5 days. The app shows the date of the newest image.
+
 **Does it work outside India?**
 Yes, Sentinel-2 covers almost all land. We tested mainly around Visakhapatnam.
 

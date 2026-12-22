@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 23 December 2026: live data for any place
+
+- Forecast page: search any place and measure every month since 2019. Rushikonda is now only an example
+- Monthly history also works from the open archive, so it needs no login. Earth Engine is used first if there is a login
+- The first dates are the last 60 days and the same days in 2019
+- The date of the newest satellite image is shown
+- `earthengine-api` is in `requirements.txt`, so the online app can use a service account
+
 ## 23 December 2026: forecast, faster loading, documentation
 
 **New**

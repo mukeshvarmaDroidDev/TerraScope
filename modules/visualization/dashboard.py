@@ -27,6 +27,10 @@ def show_results(result: dict, context: dict) -> None:
     """
     st.header(context["area_name"], anchor="full-result")
     st.caption(f"{context['before_label']}  compared with  {context['after_label']}  \n{context['source']}")
+    if context.get("newest"):
+        newest = context["newest"]
+        st.caption(f"Newest satellite image of this place: **{newest['date']}** ({newest['cloud'] or 0:.0f}% cloud). "
+                   "Sentinel-2 passes about every 5 days.")
     show_real_or_not(result, context)
     summary, charts, trust, export = st.tabs(["Summary", "Statistics", "Reliability", "Export"],
                                              on_change="rerun", key="result_tabs")
