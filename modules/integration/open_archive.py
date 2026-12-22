@@ -15,6 +15,7 @@ from pathlib import Path
 import certifi
 import numpy as np
 import rasterio
+from PIL import Image, ImageFilter
 from rasterio.enums import Resampling
 from rasterio.features import geometry_mask
 from rasterio.transform import from_origin
@@ -47,9 +48,10 @@ def make_grid(bbox: tuple, crs: str, scale: int) -> dict:
             "width": max(1, math.ceil((right - left) / scale)), "height": max(1, math.ceil((top - bottom) / scale))}
 
 
-def read_part(address: str, grid: dict, smooth: bool = False, bands=1) -> np.ndarray:
+def read_part(address: str, grid: dict, smooth: bool = False, bands=1, picture: bool = False) -> np.ndarray:
+    """Read one part of a file. picture is only for looking: smoother, and never used to measure."""
     with fast_reading(), rasterio.open(address) as src:
-        how = Resampling.bilinear if smooth else Resampling.nearest
+        how = Resampling.cubic if picture else Resampling.bilinear if smooth else Resampling.nearest
         with WarpedVRT(src, resampling=how, src_nodata=0, nodata=0, **grid) as part:
             return part.read(bands)
 
@@ -178,15 +180,16 @@ def monthly_series(geometry: dict, bbox: tuple, crs: str, size_m2: float, months
     return rows
 
 
-def preview(scene: dict, bbox: tuple, size: int = 220) -> dict:
+def preview(scene: dict, bbox: tuple, size: int = 1000) -> dict:
     """A picture of exactly the selected area on one date, and how much of it is free of cloud."""
     left, bottom, right, top = transform_bounds("EPSG:4326", "EPSG:3857", *bbox)
     step = max(right - left, top - bottom) / size
     grid = {"crs": "EPSG:3857", "transform": from_origin(left, top, step, step),
             "width": max(1, round((right - left) / step)), "height": max(1, round((top - bottom) / step))}
-    picture = read_part(scene["files"]["visual"], grid, True, [1, 2, 3])
+    picture = Image.fromarray(np.moveaxis(read_part(scene["files"]["visual"], grid, bands=[1, 2, 3], picture=True), 0, -1))
     clouds = read_part(scene["files"]["scl"], grid)
-    return {"picture": np.moveaxis(picture, 0, -1), "clear": float(100 * (1 - np.isin(clouds, HIDDEN).mean()))}
+    return {"picture": np.asarray(picture.filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=2))),
+            "clear": float(100 * (1 - np.isin(clouds, HIDDEN).mean()))}
 
 
 def previews(scenes: list[dict], bbox: tuple) -> list[dict]:

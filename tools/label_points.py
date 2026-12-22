@@ -43,7 +43,7 @@ def choose_points(codes: np.ndarray, seed: int = 7) -> list[tuple[int, int]]:
 def crop(picture: np.ndarray, row: int, column: int) -> str:
     """A small satellite picture around the point, as text that fits inside the page."""
     padded = np.pad(picture, ((CROP // 2, CROP // 2), (CROP // 2, CROP // 2), (0, 0)))
-    part = Image.fromarray(padded[row:row + CROP, column:column + CROP]).resize((256, 256), Image.NEAREST)
+    part = Image.fromarray(padded[row:row + CROP, column:column + CROP]).resize((512, 512), Image.LANCZOS)
     file = io.BytesIO()
     part.save(file, "JPEG", quality=88)
     return "data:image/jpeg;base64," + base64.b64encode(file.getvalue()).decode()

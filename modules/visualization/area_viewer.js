@@ -21,6 +21,19 @@ const VIEWS = {
 };
 const dateCache = new Map();
 
+/* A sharp photo as a map layer. It always takes the next finer map pieces (128 instead of
+   256 screen pixels each), so photos are crisp on high-resolution screens too. A piece
+   that fails is asked for again, so no holes stay in the picture. */
+function sharpPhoto(id, options = {}) {
+  const layer = L.tileLayer(PHOTO_URL(id), { tileSize: 128, zoomOffset: 1, maxZoom: 19, maxNativeZoom: 17,
+    attribution: "Photos: Esri World Imagery, Maxar, Vantor", ...options });
+  layer.on("tileerror", ({ tile }) => {
+    tile.tries = (tile.tries || 0) + 1;
+    if (tile.tries <= 3) { const url = tile.src.split("?")[0]; setTimeout(() => { tile.src = `${url}?try=${tile.tries}`; }, 600 * tile.tries); }
+  });
+  return layer;
+}
+
 async function photoDate(list, [lat, lon], zoom) {
   // the archive has one list per zoom step; both give the same photo we see on screen
   const layer = Math.min(12, Math.max(4, 23 - zoom)), key = `${list}/${layer}/${lat.toFixed(3)}/${lon.toFixed(3)}`;
@@ -92,9 +105,12 @@ function createViewer(root) {
 
   // ---- pictures on the map
   const photoLayer = (frame, pane, opacity = 1) => {
-    const layer = L.tileLayer(PHOTO_URL(frame.id), { pane, opacity, maxZoom: 19, maxNativeZoom: 18, bounds: area.bounds, keepBuffer: 1,
-      attribution: "Photos: Esri World Imagery, Maxar, Vantor", className: "tsv-smooth" }).addTo(map);
+    const layer = sharpPhoto(frame.id, { pane, opacity, bounds: area.bounds, keepBuffer: 1, className: "tsv-smooth" });
     layer.frame = frame;
+    layer.on("loading load remove", () => setTimeout(() => {   // say so while a photo on the screen is not complete
+      find(".tsv-loading").hidden = !active.some(item => item.isLoading?.() && item.options.opacity > 0);
+    }));
+    layer.addTo(map);
     return layer;
   };
   const pictureLayer = (url, when) => {         // some pictures are still being made: ask again until they exist
@@ -109,7 +125,7 @@ function createViewer(root) {
     let layer = active.find(item => item.frame === frame);
     if (!layer) {
       layer = photoLayer(frame, "after", 0); active.push(layer);
-      layer.ready = new Promise(done => { layer.once("load", done); setTimeout(done, 5000); });
+      layer.ready = new Promise(done => { layer.once("load", done); setTimeout(done, 12000); });   // complete, or at most 12 seconds
       thumbnail(frame).then(tint);              // its average colour is needed to match the warmth
     }
     return layer;
@@ -185,7 +201,9 @@ function createViewer(root) {
   // ---- the strip of photos
   const thumbnail = frame => frame.small ||= drawThumbnail(frame);   // each one is loaded only once
   const drawThumbnail = async frame => {        // a small picture of the area, joined from map tiles
-    const zoom = Math.max(12, Math.min(17, Math.floor(map.getBoundsZoom(area.bounds, false)) - 2));
+    const wide = level => map.project(area.bounds.getSouthEast(), level).x - map.project(area.bounds.getNorthWest(), level).x;
+    let zoom = 10;                              // the first level with at least as much detail as the small picture
+    while (zoom < 18 && wide(zoom) < frame.canvas.width) zoom++;
     const a = map.project(area.bounds.getNorthWest(), zoom), b = map.project(area.bounds.getSouthEast(), zoom);
     const canvas = frame.canvas, pen = canvas.getContext("2d", { willReadFrequently: true });
     const scale = Math.max(canvas.width / (b.x - a.x), canvas.height / (b.y - a.y));
@@ -247,7 +265,7 @@ function createViewer(root) {
     root.querySelector(".tsv-filters").replaceChildren();
     if (!area.sharp) { drawStrip(); return; }
     const zoom = Math.round(map.getZoom());
-    const all = ARCHIVE.map(([id, list]) => ({ id, list, year: list.slice(0, 4), day: null, asked: false, canvas: Object.assign(document.createElement("canvas"), { width: 228, height: 138 }) }));
+    const all = ARCHIVE.map(([id, list]) => ({ id, list, year: list.slice(0, 4), day: null, asked: false, canvas: Object.assign(document.createElement("canvas"), { width: 304, height: 184 }) }));
     // show everything at once: first guess the pair by year, then correct it when the real dates arrive
     frames = all; current = all.length - 1;
     const guess = when => all.find(frame => frame.year === area.periods[when].slice(0, 4)) || (when === "before" ? all[5] : all.at(-1));

@@ -255,7 +255,7 @@ def test_preview_shows_only_the_selected_area(archive):
     scene, bbox = archive
     found = open_archive.previews([scene("2019-01-05", 1000, cloud=30)], bbox)[0]
     height, width, bands = found["picture"].shape
-    assert bands == 3 and max(height, width) == 220
+    assert bands == 3 and max(height, width) == 1000
     assert width / height == pytest.approx(400 / 350, abs=0.05)  # the shape of the area, not of the whole image
     assert 50 < found["clear"] < 95
 
