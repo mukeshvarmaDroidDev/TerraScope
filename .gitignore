@@ -1,6 +1,33 @@
+# Python
 .venv/
+venv/
 __pycache__/
+*.py[cod]
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Google Cloud / Earth Engine credentials
+*service-account*.json
+*service_account*.json
+*credentials*.json
+gcloud/
+.google/
+.earthengine/
+
+# Local authentication
+token
+token.json
+*.pem
+*.key
+
+# OS files
 .DS_Store
+Thumbs.db
+
+# Generated data
 /data/raw/*
 /data/processed/*
 /outputs/*
