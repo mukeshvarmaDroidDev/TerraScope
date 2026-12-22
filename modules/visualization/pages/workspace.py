@@ -11,7 +11,7 @@ from modules.integration.imagery import ImageryError
 from modules.integration.pipeline import PipelineError, run_pipeline
 from modules.visualization import images, theme
 from modules.reporting.report_generator import format_area, list_totals
-from modules.visualization.dashboard import load_report, show_results
+from modules.visualization.dashboard import show_results
 from modules.visualization.workspace_map import sent_by_map, show_map
 
 PHOTO_LIMIT_KM = 35  # larger areas are drawn from photos without a known date, so we do not show them
@@ -259,9 +259,6 @@ def run_analysis(selection: dict) -> None:
                     inputs[key].write_bytes(file.getbuffer())
             result = run_pipeline(**inputs, on_progress=on_progress)
             context["has_reference"] = inputs.get("reference_path") is not None
-            if result["analysis"]:
-                on_progress("Creating the report")
-                load_report(str(result["run_dir"]), result, context)
         except (PipelineError, ImageryError, OSError) as error:
             st.session_state.pop("analysis", None)  # never show an old result after a failure
             status.update(label="Analysis stopped", state="error")

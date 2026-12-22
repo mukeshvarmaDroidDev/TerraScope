@@ -97,6 +97,33 @@ function createViewer(root) {
     layer.frame = frame;
     return layer;
   };
+  const pictureLayer = (url, when) => {         // some pictures are still being made: ask again until they exist
+    const layer = L.imageOverlay(url, area.pictures.bounds, { pane: when, attribution: "Images: Sentinel-2 (Copernicus)" });
+    let tries = 0;
+    layer.on("error", () => { if (++tries < 30) setTimeout(() => { if (active.includes(layer)) layer.setUrl(`${url}?try=${tries}`); }, 700); });
+    return layer.addTo(map);
+  };
+  /* The timeline loads only the photo on the screen and the next one. The old photo
+     stays visible until the new one is complete, so the screen never flashes. */
+  const frameLayer = frame => {
+    let layer = active.find(item => item.frame === frame);
+    if (!layer) {
+      layer = photoLayer(frame, "after", 0); active.push(layer);
+      layer.ready = new Promise(done => { layer.once("load", done); setTimeout(done, 5000); });
+      thumbnail(frame).then(tint);              // its average colour is needed to match the warmth
+    }
+    return layer;
+  };
+  const showFrame = () => {
+    const wanted = frames[current];
+    if (!wanted) return Promise.resolve();
+    return frameLayer(wanted).ready.then(() => {
+      if (mode !== "timeline" || frames[current] !== wanted) return;
+      active.forEach(layer => layer.setOpacity(layer.frame === wanted ? 1 : 0));
+      if (frames.length > 1) frameLayer(frames[(current + 1) % frames.length]);
+      tint();
+    });
+  };
   const tint = () => {                          // same warmth for every photo as for the newest one
     const reference = frames.at(-1)?.look;
     active.forEach(layer => {
@@ -126,9 +153,9 @@ function createViewer(root) {
     if (!area) return;
     if (source === "measured") {
       const pictures = area.pictures.views[view];
-      ["before", "after"].forEach(when => active.push(L.imageOverlay(pictures[when], area.pictures.bounds, { pane: when, attribution: "Images: Sentinel-2 (Copernicus)" }).addTo(map)));
+      ["before", "after"].forEach(when => active.push(pictureLayer(pictures[when], when)));
     } else if (mode === "timeline") {
-      active = frames.map((frame, i) => photoLayer(frame, "after", i === current ? 1 : 0));
+      showFrame();
     } else ["before", "after"].forEach(when => { if (picked[when]) active.push(photoLayer(picked[when], when)); });
     tint(); place(); label();
   };
@@ -156,7 +183,8 @@ function createViewer(root) {
   };
 
   // ---- the strip of photos
-  const thumbnail = async frame => {            // a small picture of the area, joined from map tiles
+  const thumbnail = frame => frame.small ||= drawThumbnail(frame);   // each one is loaded only once
+  const drawThumbnail = async frame => {        // a small picture of the area, joined from map tiles
     const zoom = Math.max(12, Math.min(17, Math.floor(map.getBoundsZoom(area.bounds, false)) - 2));
     const a = map.project(area.bounds.getNorthWest(), zoom), b = map.project(area.bounds.getSouthEast(), zoom);
     const canvas = frame.canvas, pen = canvas.getContext("2d", { willReadFrequently: true });
@@ -189,14 +217,18 @@ function createViewer(root) {
     picked.after = nearest(area.periods.after) || frames.at(-1);
     if (picked.before === picked.after) { const i = frames.indexOf(picked.after); picked.before = frames[Math.max(0, i - 1)]; picked.after = frames[Math.max(1, i)] || frames[i]; }
   };
+  const seen = new IntersectionObserver(entries => entries.forEach(entry => {   // load a small picture when it comes into view
+    if (entry.isIntersecting && entry.target.frame) { seen.unobserve(entry.target); thumbnail(entry.target.frame).then(tint); }
+  }), { root: find(".tsv-strip"), rootMargin: "0px 200px" });
   const drawStrip = () => {
+    seen.disconnect();
     const strip = find(".tsv-strip");
     strip.replaceChildren(...frames.map((frame, i) => {
       const button = document.createElement("button");
       button.type = "button";
       const text = document.createElement("span");
       text.textContent = frame.day ? new Date(frame.day + "T00:00").toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : frame.asked ? "Date unknown" : "\u2026";
-      frame.text = text;
+      frame.text = text; button.frame = frame; seen.observe(button);
       button.append(frame.canvas, text);
       button.title = frame.day ? `Photo taken ${showDay(frame.day)}${frame.detail ? `, detail ${frame.detail} m` : ""}` : "The service did not give the photo date";
       button.onclick = () => {
@@ -215,13 +247,13 @@ function createViewer(root) {
     root.querySelector(".tsv-filters").replaceChildren();
     if (!area.sharp) { drawStrip(); return; }
     const zoom = Math.round(map.getZoom());
-    const all = ARCHIVE.map(([id, list]) => ({ id, list, year: list.slice(0, 4), day: null, asked: false, canvas: Object.assign(document.createElement("canvas"), { width: 150, height: 96 }) }));
+    const all = ARCHIVE.map(([id, list]) => ({ id, list, year: list.slice(0, 4), day: null, asked: false, canvas: Object.assign(document.createElement("canvas"), { width: 228, height: 138 }) }));
     // show everything at once: first guess the pair by year, then correct it when the real dates arrive
     frames = all; current = all.length - 1;
     const guess = when => all.find(frame => frame.year === area.periods[when].slice(0, 4)) || (when === "before" ? all[5] : all.at(-1));
     picked = { before: guess("before"), after: guess("after") };
     drawStrip(); draw();
-    all.forEach(frame => thumbnail(frame).then(() => { if (mine === visit) tint(); }));
+    [picked.before, picked.after, all.at(-1)].forEach(frame => thumbnail(frame).then(() => { if (mine === visit) tint(); }));   // these first
     await Promise.all(all.map(async frame => {
       const found = await photoDate(frame.list, [middle.lat, middle.lng], zoom);
       frame.asked = true;
@@ -238,23 +270,30 @@ function createViewer(root) {
     current = Math.max(0, frames.indexOf(same(shown)));
     if (userPicked) picked = { before: same(picked.before), after: same(picked.after) };
     choosePair(); drawStrip(); draw();
+    if (frames.length) thumbnail(frames.at(-1)).then(tint);
   };
 
   // ---- slideshow
   const go = number => {
     current = (number + frames.length) % frames.length;
-    active.forEach((layer, i) => layer.setOpacity(i === current ? 1 : 0));
+    const shown = showFrame();
     label();
     box.querySelectorAll(".tsv-strip button")[current]?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    return shown;
   };
-  const stop = () => { clearInterval(playing); playing = null; find("[data-tool=play] .ico").textContent = "play_arrow"; };
+  const stop = () => { clearTimeout(playing); playing = null; find("[data-tool=play] .ico").textContent = "play_arrow"; };
   const play = () => {
     if (playing) { stop(); return; }
     if (mode !== "timeline") setMode("timeline");
     if (frames.length < 2) return;
     if (current === frames.length - 1) go(0);
     find("[data-tool=play] .ico").textContent = "pause";
-    playing = setInterval(() => go(current + 1), Number(find(".tsv-speed").value));
+    const next = () => { playing = setTimeout(async () => {   // wait for the photo, then start counting again
+      const mine = playing;
+      await go(current + 1);
+      if (playing === mine) next();
+    }, Number(find(".tsv-speed").value)); };
+    next();
   };
   find(".tsv-speed").onchange = () => { if (playing) { stop(); play(); } };
 

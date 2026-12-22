@@ -59,6 +59,12 @@ def run_button(app):
     return next(button for button in app.button if button.label == "Run analysis")
 
 
+def open_tab(app, name):
+    """The results load only the open tab, so open it first, like a user."""
+    app.session_state["result_tabs"] = name
+    return app.run()
+
+
 def test_finds_only_complete_areas_in_date_order(raw_dir):
     areas = datasets.list_study_areas(raw_dir)
     assert list(areas) == ["My Town"]
@@ -128,7 +134,8 @@ def test_practice_run_is_clearly_labelled():
     assert not app.exception
     assert any("not real" in error.value for error in app.error)
     assert any("Practice data" in info.value for info in app.info)
-    assert any("Not validated" in info.value for info in app.info)
+    assert not any("Not validated" in info.value for info in app.info)  # this tab is not loaded yet
+    assert any("Not validated" in info.value for info in open_tab(app, "Reliability").info)
 
 
 def start_app_with_practice():
@@ -141,7 +148,7 @@ def test_prepared_area_run(raw_dir, monkeypatch):
     monkeypatch.setattr(datasets.list_study_areas, "__defaults__", (raw_dir,))
     app = start_app()
     next(radio for radio in app.radio if radio.label == "Images").set_value("Prepared area").run()
-    app = run_button(app).click().run()
+    app = open_tab(run_button(app).click().run(), "Statistics")
     assert not app.exception
     assert app.header[0].value == "My Town"
     assert any("per year" in metric.label for metric in app.metric)
@@ -160,7 +167,7 @@ def test_failed_run_shows_message_and_no_old_result(monkeypatch):
 
 
 def test_no_category_selected_does_not_crash():
-    app = run_button(start_app_with_practice()).click().run()
+    app = open_tab(run_button(start_app_with_practice()).click().run(), "Statistics")
     app.button_group(key="categories").set_value([]).run()
     assert not app.exception
 

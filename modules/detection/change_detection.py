@@ -9,6 +9,7 @@ import numpy as np
 import rasterio
 from rasterio.enums import Resampling
 from rasterio.errors import RasterioError
+from rasterio.features import sieve
 from rasterio.warp import reproject
 
 from config.settings import BANDS, CHANGE_CLASS_IDS, CLASSES, NODATA_CLASS
@@ -34,6 +35,7 @@ URBAN_BLUE_RED_RATIO = 0.65  # Splits practice bare soil (~0.52) from urban (~0.
 AGRI_NDVI_DELTA = 0.20
 VEG_BEFORE_MIN_NDVI = 0.35
 VEG_LOSS_NDVI_DELTA = 0.20
+MIN_PATCH_PIXELS = 5  # Smaller patches (below 0.05 ha at 10 m) are mostly noise
 
 DEFAULT_THRESHOLDS: dict[str, float] = {
     "epsilon": float(EPS),
@@ -46,6 +48,7 @@ DEFAULT_THRESHOLDS: dict[str, float] = {
     "agri_ndvi_delta": float(AGRI_NDVI_DELTA),
     "veg_before_min_ndvi": float(VEG_BEFORE_MIN_NDVI),
     "veg_loss_ndvi_delta": float(VEG_LOSS_NDVI_DELTA),
+    "min_patch_pixels": float(MIN_PATCH_PIXELS),
 }
 
 # --- Cropland metadata and warnings ---
@@ -390,6 +393,9 @@ def detect_changes(
         )
     uncertain_pixels = int(np.sum(uncertain_mask))
 
+    # Give tiny patches the category of their surroundings. Missing pixels stay missing.
+    if result.size > MIN_PATCH_PIXELS:
+        result = sieve(result, MIN_PATCH_PIXELS, mask=~invalid, connectivity=8)
     result[invalid] = CODE_INVALID
     _write_change_map(out_file, result, crs, transform)
 

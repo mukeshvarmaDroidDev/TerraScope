@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Label the points</title>
+<style>/*LEAFLET_CSS*/</style>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 16px/1.45 system-ui, sans-serif; background: #0b0f13; color: #eef2f4; }
+  header, footer { display: flex; align-items: center; gap: 12px; padding: 10px 16px; flex-wrap: wrap; }
+  header b { font-size: 19px; } header progress { flex: 1; min-width: 120px; accent-color: #3fb68a; }
+  button, select { font: inherit; border: 0; border-radius: 7px; padding: 9px 14px; background: #222b34; color: #fff; cursor: pointer; }
+  button:hover { background: #34414d; } button.on { background: #ffd24a; color: #07090c; } button:focus-visible { outline: 3px solid #fff; }
+  #save { background: #3fb68a; color: #04120c; font-weight: 700; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px; }
+  section { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
+  section > div { display: flex; gap: 10px; align-items: center; } section > div b { font-size: 17px; }
+  .map { flex: 1; min-height: 0; position: relative; background: #000; }
+  .map img { position: absolute; z-index: 900; right: 8px; bottom: 26px; width: 170px; border: 2px solid #fff; image-rendering: pixelated; }
+  .map i { position: absolute; z-index: 901; right: 88px; bottom: 106px; width: 10px; height: 10px; border: 2px solid #ffd24a; transform: translate(50%, 50%); }
+  small { color: #a9b4bd; }
+</style>
+<header><b id="count"></b><progress id="bar"></progress><button id="back">Back</button><button id="save">Download the labels</button></header>
+<main>
+  <section><div><b>Before</b><select id="year0"></select><small id="day0"></small></div><div class="map" id="map0"></div></section>
+  <section><div><b>After</b><select id="year1"></select><small id="day1"></small></div><div class="map" id="map1"></div></section>
+</main>
+<footer id="choices"></footer>
+<footer><small id="help"></small></footer>
+<script>/*LEAFLET_JS*/</script>
+<script>/*VIEWER_JS*/</script>
+<script>
+/*DATA*/
+const KEY = "terrascope labels " + DATA.area + " " + DATA.file, $ = id => document.getElementById(id);
+let answers = {}, now = 0;
+try { answers = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* storage is off */ }
+$("help").textContent = `What happened inside the yellow square (10 x 10 m)? The small pictures are the satellite images: ${DATA.labels[0]} and ${DATA.labels[1]}. `
+  + "The photos are sharper but can be from another month. If you are not sure, press S. Order when two fit: water, buildings, farmland, plants. Plants that grew count as No change.";
+
+const maps = [0, 1].map(side => {
+  const map = L.map("map" + side, { zoomControl: side === 0, maxZoom: 19, minZoom: 13 }).setView([DATA.points[0].lat, DATA.points[0].lon], 18);
+  map.attributionControl.setPrefix(false);
+  const picture = document.createElement("img"), mark = document.createElement("i");
+  $("map" + side).append(picture, mark);
+  const select = $("year" + side);
+  ARCHIVE.forEach(([id, list], i) => select.add(new Option("Photo " + list.slice(0, 4), i)));
+  select.value = Math.max(0, ARCHIVE.findIndex(([, list]) => list.startsWith(DATA.years[side])));
+  const state = { map, picture, select, photo: null, square: null };
+  select.onchange = () => photo(side);
+  return state;
+});
+maps.forEach((one, i) => one.map.on("move", () => { const other = maps[1 - i].map; if (one.map.getCenter().distanceTo(other.getCenter()) > 0.5 || one.map.getZoom() !== other.getZoom()) other.setView(one.map.getCenter(), one.map.getZoom(), { animate: false }); }));
+
+async function photo(side) {
+  const { map, select } = maps[side], [id, list] = ARCHIVE[select.value], point = DATA.points[now];
+  maps[side].photo?.remove();
+  maps[side].photo = L.tileLayer(PHOTO_URL(id), { maxZoom: 19, maxNativeZoom: 18, attribution: "Photos: Esri World Imagery, Maxar, Vantor" }).addTo(map);
+  $("day" + side).textContent = "finding the date";
+  const found = await photoDate(list, [point.lat, point.lon], 17);
+  if (point === DATA.points[now] && ARCHIVE[select.value][0] === id) $("day" + side).textContent = found ? "taken " + showDay(found.day) : "date unknown";
+}
+function show() {
+  const point = DATA.points[now];
+  maps.forEach((one, side) => {
+    one.map.setView([point.lat, point.lon], 18, { animate: false });
+    one.square?.remove();
+    const half = 5 / 111320, wide = half / Math.cos(point.lat * Math.PI / 180);
+    one.square = L.rectangle([[point.lat - half, point.lon - wide], [point.lat + half, point.lon + wide]], { color: "#ffd24a", weight: 3, fill: false }).addTo(one.map);
+    one.picture.src = point.pictures[side];
+    photo(side);
+  });
+  const done = Object.keys(answers).length;
+  $("count").textContent = `Point ${now + 1} of ${DATA.points.length}`; $("bar").max = DATA.points.length; $("bar").value = done;
+  $("back").disabled = !now;
+  document.querySelectorAll("#choices button").forEach(button => button.classList.toggle("on", String(answers[now]) === button.dataset.code));
+}
+function answer(code) {
+  answers[now] = code;
+  try { localStorage.setItem(KEY, JSON.stringify(answers)); } catch { /* keep going without saving */ }
+  if (now < DATA.points.length - 1) now++;
+  show();
+}
+[...Object.entries(DATA.classes).filter(([code]) => code !== "255"), ["skip", "Not sure"]].forEach(([code, name]) => {
+  const button = document.createElement("button");
+  button.dataset.code = code; button.textContent = `${code === "skip" ? "S" : code}  ${name}`; button.onclick = () => { answer(code); button.blur(); };
+  $("choices").append(button);
+});
+$("back").onclick = () => { now = Math.max(0, now - 1); show(); };
+document.onkeydown = event => {
+  if (event.target.tagName === "SELECT" || event.metaKey || event.ctrlKey) return;
+  if (/^[0-5]$/.test(event.key)) answer(event.key);
+  if (event.key.toLowerCase() === "s") answer("skip");
+  if (event.key === "Backspace") $("back").click();
+};
+$("save").onclick = () => {
+  const rows = Object.entries(answers).filter(([, code]) => code !== "skip").map(([i, code]) => `${DATA.points[i].lon},${DATA.points[i].lat},${code}`);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob(["longitude,latitude,category_code\n" + rows.join("\n") + "\n"], { type: "text/csv" }));
+  link.download = DATA.file; link.click();
+};
+now = Math.min(DATA.points.length - 1, DATA.points.findIndex((_, i) => !(i in answers)) < 0 ? DATA.points.length - 1 : DATA.points.findIndex((_, i) => !(i in answers)));
+show();
+</script>
+</html>

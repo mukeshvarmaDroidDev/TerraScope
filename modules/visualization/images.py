@@ -66,6 +66,7 @@ def color_overlay(class_map: np.ndarray, class_ids: list[int]) -> np.ndarray:
 # ---------------------------------------------------------------- pictures for the web map
 PICTURE_DIR = PROJECT_ROOT / "static" / "generated"  # Streamlit serves static/ to the browser
 KEEP_RUNS = 20
+_later = ThreadPoolExecutor(1)  # makes the pictures that nobody looks at first
 FINER = 2           # draw each 10 m pixel with 2 x 2 screen pixels, so edges look smooth
 MAX_PICTURE = 1800  # longest side of a picture in the area viewer
 
@@ -146,9 +147,12 @@ def index_picture(values: np.ndarray, colors: list) -> np.ndarray:
 
 
 def save_picture(color: np.ndarray, visible: np.ndarray, path: Path) -> None:
+    """Write to a temporary name first, so the browser never gets half a picture."""
     rgba = np.dstack([np.nan_to_num(color) * 255, visible * 255]).astype("uint8")
     picture = Image.fromarray(rgba).filter(ImageFilter.UnsharpMask(radius=2.2, percent=90, threshold=2))
-    picture.save(path, quality=86, method=1)
+    unfinished = path.with_suffix(".tmp")
+    picture.save(unfinished, "WEBP", quality=86, method=1)
+    unfinished.replace(path)
 
 
 def outline(mask: np.ndarray, size: int) -> np.ndarray:
@@ -161,7 +165,12 @@ def outline(mask: np.ndarray, size: int) -> np.ndarray:
 
 
 def area_pictures(before_path, after_path, change_map_path) -> dict:
-    """Save every picture the map and the area viewer need. Returns their web addresses."""
+    """Save the pictures for the map and the area viewer. Returns their web addresses.
+
+    The natural pictures and the changes are ready when this returns. Plants, water
+    and built-up are made afterwards in the background, and the browser asks again
+    until they exist. So the user sees the result sooner.
+    """
     name = hashlib.sha1(str(change_map_path).encode()).hexdigest()[:16]
     folder = PICTURE_DIR / name
     folder.mkdir(parents=True, exist_ok=True)
@@ -186,16 +195,24 @@ def area_pictures(before_path, after_path, change_map_path) -> dict:
         use = land if land.sum() > 0.1 * visible[1].sum() else visible[1]
         limits = [tuple(np.percentile(after[band][use], [1, 98.5]) * [0.7, 1]) if use.any() else (0, 1)
                   for band in ("B04", "B03", "B02")]
-        views = {"natural": [natural_picture(image, limits) for image in (match_colors(before, after), after)]}
+        natural = [natural_picture(image, limits) for image in (match_colors(before, after), after)]
         formulas = {"plants": ("B08", "B04"), "water": ("B03", "B08"), "built": ("B11", "B08")}
-        for view, (a, b) in formulas.items():
-            if all(a in image and b in image for image in pair):
-                views[view] = [index_picture(difference(image[a], image[b]), INDEX_COLORS[view]) for image in pair]
-        with ThreadPoolExecutor() as pool:  # saving is the slow part, so save several at once
-            for view, pictures in views.items():
-                for when, color, mask in zip(("before", "after"), pictures, visible):
-                    pool.submit(save_picture, color, mask, folder / f"{view}_{when}.webp")
-                result["views"][view] = {when: address(f"{view}_{when}.webp") for when in ("before", "after")}
+        formulas = {view: bands for view, bands in formulas.items() if all(band in image for band in bands for image in pair)}
+
+        def save_view(view, pictures):
+            for when, color, mask in zip(("before", "after"), pictures, visible):
+                save_picture(color, mask, folder / f"{view}_{when}.webp")
+
+        def save_indices():
+            for view, (a, b) in formulas.items():
+                save_view(view, (index_picture(difference(image[a], image[b]), INDEX_COLORS[view]) for image in pair))
+
+        with ThreadPoolExecutor() as pool:  # saving is the slow part, so save both dates at once
+            for when, color, mask in zip(("before", "after"), natural, visible):
+                pool.submit(save_picture, color, mask, folder / f"natural_{when}.webp")
+        _later.submit(save_indices)
+        for view in ("natural", *formulas):
+            result["views"][view] = {when: address(f"{view}_{when}.webp") for when in ("before", "after")}
 
     codes = to_web(change_map_path, [1], grid, NODATA_CLASS)[0]
     for class_id in CLASS_COLORS:

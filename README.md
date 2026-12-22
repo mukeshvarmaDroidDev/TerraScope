@@ -2,7 +2,20 @@
 
 TerraScope compares two satellite images of the same place from different dates. It shows what changed on the land, measures the area in hectares, and gives simple environmental indicators.
 
-It looks for five changes: vegetation loss, urban expansion, agricultural change, water gain and water loss.
+It looks for five changes: vegetation loss, urban expansion, agricultural change, water gain and water loss. It also shows every month since 2019 and an estimate for the next two years, with an honest test of that estimate.
+
+## Documentation
+
+| Read this | To learn |
+|---|---|
+| [User guide](docs/USER_GUIDE.md) | How to use every part of the app |
+| [Methods](docs/METHODS.md) | How change and forecast are calculated, the test results, and the limits |
+| [Architecture](docs/ARCHITECTURE.md) | How the code is built and why |
+| [Deployment](docs/DEPLOYMENT.md) | How to put the app online |
+| [Judge questions](docs/JUDGE_QUESTIONS.md) | Short answers for the presentation |
+| [Integration contract](docs/INTEGRATION_CONTRACT.md) | Exact function names and return values |
+| [Changelog](docs/CHANGELOG.md) | What changed and when |
+| [Team guide (PDF)](docs/TerraScope_Team_Guide.pdf) | The first design choices. Written before the map workspace and the forecast |
 
 ## Setup
 
@@ -39,6 +52,8 @@ Run these from the project folder, with the environment active.
 | Start the app | `python -m streamlit run app.py` |
 | Run all tests | `python -m pytest` |
 | Create practice files | `python tests/make_test_data.py` |
+| Label points for the real accuracy | `python tools/label_points.py rushikonda` |
+| Measure the saved forecast example again | `python tools/save_history.py` |
 
 The app opens in the **Workspace**: find a place, draw an area on the map, choose two date ranges and press **Run analysis**.
 
@@ -84,6 +99,7 @@ Use the same months in both years. Otherwise normal crop cycles look like land c
 
 ```text
 two images -> check -> align -> detect changes -> measure -> dashboard and PDF report
+monthly satellite measurements -> forecast -> test on hidden months -> Forecast page
 ```
 
 | File | Purpose | Owner |
@@ -103,13 +119,14 @@ two images -> check -> align -> detect changes -> measure -> dashboard and PDF r
 | `modules/visualization/dashboard.py` | The results panel | Member 1 |
 | `modules/visualization/theme.py`, `images.py` | Design system and pictures | Member 1 |
 | `modules/reporting/report_generator.py` | PDF report | Member 1 |
-| `modules/data/` | Satellite download and alignment | Member 2 |
+| `modules/data/gee_acquisition.py`, `preprocessing.py` | Satellite download and alignment | Member 2 |
+| `modules/data/time_series.py` | Monthly history | Member 1 |
+| `modules/prediction/` | Forecast and its test | Member 1 |
+| `tools/` | Point labelling and the saved forecast example | Member 1 |
 | `modules/detection/change_detection.py` | Change detection | Member 3 |
 | `modules/analysis/impact_analysis.py` | Areas, indicators and accuracy | Member 4 |
 
-The exact function names and return values are in [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md). The reasons for our choices are in [docs/TerraScope_Team_Guide.pdf](docs/TerraScope_Team_Guide.pdf).
-
-**Project status** in the app shows which modules are connected. While a module is missing, a placeholder is used and its output is not real.
+**Project status** on the About page shows which modules are connected. While a module is missing, a placeholder is used and its output is not real.
 
 ## Common problems
 
@@ -126,8 +143,9 @@ The exact function names and return values are in [docs/INTEGRATION_CONTRACT.md]
 ## Limitations
 
 - Changes smaller than about 10 m cannot be seen reliably.
-- Bare soil and buildings look alike, so urban expansion may be too high.
+- Bare soil and buildings look alike, so urban expansion may be too high or too low.
 - Images from different seasons can show normal crop cycles as change.
 - The app shows what changed, not why.
 - Environmental indicators are estimates, not field measurements.
 - Without hand-labelled points, the accuracy is unknown and shown as "Not validated".
+- The forecast only continues the past. It does not know plans, laws, fires or floods.

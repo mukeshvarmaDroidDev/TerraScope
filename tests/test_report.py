@@ -119,7 +119,11 @@ def test_every_number_on_the_dashboard_is_in_the_pdf():
     assert not app.exception
     saved = app.session_state["analysis"]
     pages = read_pages(report.create_report(saved["result"], saved["selection"]["context"]))
-    for metric in app.metric:
+    metrics = list(app.metric)               # the Summary tab
+    app.session_state["result_tabs"] = "Statistics"
+    metrics += list(app.run().metric)        # then the Statistics tab
+    assert len(metrics) >= 6
+    for metric in metrics:
         assert f"{metric.label} {metric.value}" in " ".join(pages[2:]), metric.label
     for row in app.dataframe[0].value.itertuples(index=False):
         assert f"{row[0]} {row[1]:,.1f} ha {row[2]:.2f}% {row[3]}" in pages[2]

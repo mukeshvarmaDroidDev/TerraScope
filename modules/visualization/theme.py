@@ -14,10 +14,10 @@ DEMO_LABEL = "DEMO DATA – NOT REAL-WORLD RESULTS"
 
 # Page files, relative to app.py. Every link in the app uses these names.
 FOLDER = "modules/visualization/pages/"
-WORKSPACE, HOME, EXPLORE, METHODOLOGY, ABOUT = [
-    FOLDER + name for name in ("workspace.py", "home.py", "explore.py", "methodology.py", "about.py")]
+WORKSPACE, HOME, FORECAST, EXPLORE, METHODOLOGY, ABOUT = [
+    FOLDER + name for name in ("workspace.py", "home.py", "forecast.py", "explore.py", "methodology.py", "about.py")]
 # The first page opens when TerraScope starts.
-PAGE_TITLES = {WORKSPACE: "Workspace", EXPLORE: "Explore", METHODOLOGY: "Methodology",
+PAGE_TITLES = {WORKSPACE: "Workspace", FORECAST: "Forecast", EXPLORE: "Explore", METHODOLOGY: "Methodology",
                ABOUT: "About", HOME: "Home"}
 
 # "st-key-name" is the class Streamlit gives to st.container(key="name").
@@ -200,7 +200,7 @@ def show_footer() -> None:
                 for page, title in PAGE_TITLES.items():
                     st.page_link(page, label=title)
         abilities.html("<h4>What it does</h4><ul><li>Image comparison</li><li>Change detection</li>"
-                       "<li>Area measurement</li><li>Environmental indicators</li><li>PDF reports</li></ul>")
+                       "<li>Area measurement</li><li>Environmental indicators</li><li>Two-year forecast</li><li>PDF reports</li></ul>")
         project.html("<h4>Project</h4><p>A hackathon project by a team of four, designed for free "
                      "Sentinel-2 satellite images.</p><p>Earth image: NASA Blue Marble. "
                      "Map data: OpenStreetMap contributors.</p>")

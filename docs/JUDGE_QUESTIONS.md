@@ -1,0 +1,57 @@
+# Questions the judges may ask
+
+Short answers in our own words. Details are in [METHODS.md](METHODS.md).
+
+**What does TerraScope do?**
+You draw an area and choose two dates. It gets free satellite images, finds what changed, measures it in hectares, and makes a report. It also shows every month since 2019 and an estimate for the next two years.
+
+**Who needs it?**
+Local government, environment groups, planners, journalists and farmers' groups. They often need an area in hectares, not only a picture.
+
+**Google Earth already shows old images. What is new?**
+Google Earth shows. TerraScope measures. It gives hectares per category, a monthly history, a tested forecast and a report.
+
+**Is the data real?**
+Yes. It is Sentinel-2 from the European Space Agency. Practice data is clearly marked and never mixed with real results.
+
+**Which AI model do you use?**
+For detection: rules with three scientific indices (NDVI, NDWI, NDBI). For the forecast: a statistical trend method (Theil-Sen). We have no trained neural network, and we say so. We have no labelled training data, and every result of our method can be explained.
+
+**How accurate is it?**
+Say only the number that the app shows in **Reliability** after the points are labelled. If it says "Not validated", say: "We have not measured it yet. We compared the result with sharp photos by eye."
+
+**How good is the forecast?**
+We hid the last two years and predicted them. For plants in Rushikonda, the average error was 82.5 ha. Repeating the last year gave 95.2 ha. In 2025 the error was only 23 ha. In 2026 it was 150 ha, because the plants fell far below normal. So it works when the land follows its past, and it warns us when it does not.
+
+**Why did the plants fall in 2026?**
+The satellite shows that it happened, not why. The rain was normal. We would need local information to explain it.
+
+**Why is the forecast range so wide?**
+Because the real values change much from year to year. A narrow range would look better but would be false.
+
+**What if it is cloudy?**
+We combine several images and take the middle value. If a month is still too cloudy, we leave it empty.
+
+**Why do you compare January-February?**
+Those months are usually clear here. The same season also avoids mistaking normal crop cycles for change.
+
+**Can it confuse bare soil with buildings?**
+Yes. This is our weakest category. We use a blue / red rule against it, and we say it openly.
+
+**What is the smallest change you can see?**
+About 10 m, one pixel. We ignore patches below 0.05 ha because most are noise.
+
+**What are the sharp photos?**
+Esri World Imagery. They help people understand the place. We never measure on them.
+
+**Does it work outside India?**
+Yes, Sentinel-2 covers almost all land. We tested mainly around Visakhapatnam.
+
+**What does it cost?**
+The images and the software are free. Earth Engine is free for non-commercial use.
+
+**What would you do next?**
+Label more areas, train a model for buildings against bare soil, and send an alert when a month is far below normal.
+
+**Who did what?**
+Every member should answer for the part they own. See the table in the README. Say openly that the team used an AI assistant for coding, if the rules of the event ask for it or a judge asks.

@@ -24,6 +24,7 @@ from rasterio.features import geometry_mask
 from rasterio.warp import transform_geom
 
 from config.settings import MAX_IMAGE_SIZE
+from modules.data import time_series
 from modules.integration import open_archive
 
 MIN_SIDE_KM = 0.1
@@ -254,6 +255,29 @@ def _get_pair(geometry, before, after, periods, folder, service) -> dict:
     details = {key: value for key, value in details.items() if not key.endswith("_file")}
     ready.write_text(json.dumps({"files": [path.name for path in paths], "details": details}), encoding="utf-8")
     return {"before_path": paths[0], "after_path": paths[1], "details": details, "saved": False}
+
+
+def get_history(geometry: dict, library: Path, on_progress=lambda done, total: None) -> dict:
+    """The monthly areas since 2019, measured with Earth Engine. Returns {"rows", "saved"}.
+
+    The numbers are saved. The file name contains the last complete month, so a new
+    month gives a new calculation and everything else opens at once.
+    """
+    last = time_series.months_between(2019, date.today().year)[-1]
+    name = hashlib.sha1(json.dumps([geometry, str(last)], sort_keys=True).encode()).hexdigest()[:16]
+    path = Path(library) / f"history_{name}.csv"
+    with _download_locks.setdefault(f"history {name}", threading.Lock()):
+        if path.exists():
+            return {"rows": time_series.load_series(path), "saved": True}
+        sign_in_server(_check_downloader())
+        try:
+            rows = time_series.get_monthly_series(
+                geometry, 2019, project_id=os.environ.get("GEE_PROJECT") or os.environ.get("EE_PROJECT"),
+                on_progress=on_progress)
+        except Exception as error:
+            raise ImageryError(f"The monthly history could not be calculated: {error}") from error
+        time_series.save_series(rows, path)
+    return {"rows": rows, "saved": False}
 
 
 def get_farmland(geometry: dict, folder: Path) -> Path | None:

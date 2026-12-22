@@ -82,12 +82,12 @@
 .tsv-speed { background: #1b2229; color: #eef2f4; border: 0; border-radius: 7px; font: inherit; padding: 0 8px; }
 .tsv-choosing { grid-column: 1 / -1; } .tsv-choosing button { flex: 1; padding: 5px 2px; font-size: 13px; }
 .tsv[data-mode="timeline"] .tsv-choosing { visibility: hidden; }
-.tsv-strip { display: flex; gap: 6px; overflow-x: auto; flex: 1; padding: 3px; scrollbar-width: thin; scrollbar-color: #3a4651 transparent; }
+.tsv-strip { display: flex; gap: 9px; overflow-x: auto; flex: 1; min-width: 0; padding: 4px; scrollbar-width: thin; scrollbar-color: #3a4651 transparent; }
 .tsv-strip p { margin: auto 8px; color: #a3b0bb; }
-.tsv-strip button { position: relative; flex: 0 0 116px; padding: 0; border-radius: 6px; overflow: hidden; background: #1b2229; color: #c3cdd4; outline: 2px solid transparent; }
-.tsv-strip canvas { display: block; width: 116px; height: 66px; object-fit: cover; }
-.tsv-strip span { display: block; font-size: 13px; padding: 2px 0 3px; }
-.tsv-strip button:hover { outline-color: #5b6975; } .tsv-strip button.on { outline-color: #ffd24a; color: #fff; }
+.tsv-strip button { position: relative; flex: 0 0 152px; padding: 0; border-radius: 6px; overflow: hidden; background: #1b2229; color: #c3cdd4; outline: 3px solid transparent; transition: transform .18s; }
+.tsv-strip canvas { display: block; width: 152px; height: 92px; object-fit: cover; }
+.tsv-strip span { display: block; font-size: 14.5px; font-weight: 600; padding: 4px 0 5px; }
+.tsv-strip button:hover { outline-color: #5b6975; } .tsv-strip button.on { outline-color: #ffd24a; color: #07090c; background: #ffd24a; }
 .tsv-strip button:not([data-role=""])[data-role]::after { content: attr(data-role); position: absolute; top: 4px; left: 4px; background: #ffd24a; color: #07090c; font-size: 12px; font-weight: 700; padding: 0 6px; border-radius: 4px; }
 .tsv-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #0b0f13; }
 .tsv-map { position: absolute; inset: 0; background: #0b0f13; z-index: 0; }
