@@ -6,7 +6,7 @@
 2. Search for a place, or type coordinates such as `17.78, 83.37`.
 3. Draw the area. The tools are on the left: freehand, rectangle or polygon. Each side needs at least 0.1 km.
 4. A popup shows sharp photos of the area. Close it to continue.
-5. In the bar at the bottom, choose the **Before** and **After** periods. Use the same months in both years.
+5. In the bar at the bottom, check the **Before** and **After** periods. At the start they are the last 60 days and the same days in 2019. From July to October they are April and May, because of clouds. Use the same months in both years.
 6. Press **Run analysis**. It takes about one minute.
 
 ### The four choices at the bottom left
@@ -42,8 +42,9 @@ The date on a photo is the day it was really taken.
 
 ## Forecast
 
-1. Open **Forecast**. The example is Rushikonda, with real satellite measurements.
-2. For your own area: draw it in the workspace, come back, choose **My drawn area**, and press **Measure every month since 2019**. This needs Earth Engine on the computer that runs the app.
+1. Open **Forecast**, type any place and press **Measure this place**. The app measures a square around the middle of the place. It takes about one minute.
+2. Or draw your own area in the workspace, come back, and press **Measure every month since 2019**.
+   The example Rushikonda is saved and opens at once.
 3. Choose Plants, Water, or Built-up or bare.
 
 | Tab | What it shows |

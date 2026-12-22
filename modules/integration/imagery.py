@@ -123,7 +123,7 @@ def pixel_size(details: dict) -> int:
 def search_scenes(bbox: tuple, start: date, end: date, max_cloud: int) -> list[dict]:
     """Real Sentinel-2 images that touch the area, oldest first."""
     answer = fetch_json("POST", SCENE_URL, json={
-        "collections": ["sentinel-2-l2a"], "bbox": list(bbox), "limit": 100,
+        "collections": ["sentinel-2-l2a"], "bbox": list(bbox), "limit": 250,
         "datetime": f"{start}T00:00:00Z/{end}T23:59:59Z",
         "query": {"eo:cloud_cover": {"lte": max_cloud}}})
     scenes = []
@@ -257,27 +257,91 @@ def _get_pair(geometry, before, after, periods, folder, service) -> dict:
     return {"before_path": paths[0], "after_path": paths[1], "details": details, "saved": False}
 
 
-def get_history(geometry: dict, library: Path, on_progress=lambda done, total: None) -> dict:
-    """The monthly areas since 2019, measured with Earth Engine. Returns {"rows", "saved"}.
+def archive_history(geometry: dict, on_progress) -> list[dict]:
+    """The monthly history from the open archive. No login is needed."""
+    area = area_details(geometry)
+    months = time_series.months_between(2019, date.today().year)
+    found = {f"{month:%Y-%m}": [] for month in months}
+    quarters = [month for month in months if month.month in (1, 4, 7, 10)]
+    ends = [*quarters[1:], time_series.next_month(months[-1])]
+    with ThreadPoolExecutor(6) as pool:
+        for scenes in pool.map(lambda pair: search_scenes(area["bbox"], pair[0], pair[1] - timedelta(days=1), 80),
+                               zip(quarters, ends)):
+            for scene in scenes:
+                found[scene["date"][:7]].append(scene)
+    return open_archive.monthly_series(geometry, area["bbox"], utm_crs(area["bbox"]), area["area_ha"] * 10_000,
+                                       found, on_progress)
 
-    The numbers are saved. The file name contains the last complete month, so a new
-    month gives a new calculation and everything else opens at once.
+
+def engine_history(geometry: dict, on_progress) -> list[dict]:
+    """The monthly history from Earth Engine. It also knows the rain."""
+    sign_in_server(_check_downloader())
+    return time_series.get_monthly_series(
+        geometry, 2019, project_id=os.environ.get("GEE_PROJECT") or os.environ.get("EE_PROJECT"), on_progress=on_progress)
+
+
+def get_history(geometry: dict, library: Path, on_progress=lambda done, total: None) -> dict:
+    """The monthly areas since 2019 for any place. Returns {"rows", "source", "saved"}.
+
+    Earth Engine is used when this computer has a login for it, and the open archive
+    otherwise. The numbers are saved. The file name contains the last complete month,
+    so a new month gives a new calculation and everything else opens at once.
     """
     last = time_series.months_between(2019, date.today().year)[-1]
-    name = hashlib.sha1(json.dumps([geometry, str(last)], sort_keys=True).encode()).hexdigest()[:16]
-    path = Path(library) / f"history_{name}.csv"
-    with _download_locks.setdefault(f"history {name}", threading.Lock()):
-        if path.exists():
-            return {"rows": time_series.load_series(path), "saved": True}
-        sign_in_server(_check_downloader())
-        try:
-            rows = time_series.get_monthly_series(
-                geometry, 2019, project_id=os.environ.get("GEE_PROJECT") or os.environ.get("EE_PROJECT"),
-                on_progress=on_progress)
-        except Exception as error:
-            raise ImageryError(f"The monthly history could not be calculated: {error}") from error
-        time_series.save_series(rows, path)
-    return {"rows": rows, "saved": False}
+    sources = {EARTH_ENGINE: engine_history, OPEN_ARCHIVE: archive_history}
+    if best_service() == OPEN_ARCHIVE:
+        del sources[EARTH_ENGINE]
+    problems = []
+    for source, measure in sources.items():
+        name = hashlib.sha1(json.dumps([geometry, str(last), source], sort_keys=True).encode()).hexdigest()[:16]
+        path = Path(library) / f"history_{name}.csv"
+        with _download_locks.setdefault(f"history {name}", threading.Lock()):
+            if path.exists():
+                return {"rows": time_series.load_series(path), "source": source, "saved": True}
+            try:
+                rows = measure(geometry, on_progress)
+            except Exception as error:  # say why, after the other source was tried too
+                problems.append(f"{source}: {error}")
+                continue
+            if all(row["vegetation_ha"] is None for row in rows):
+                problems.append(f"{source}: no clear month was found")
+                continue
+            time_series.save_series(rows, path)
+        return {"rows": rows, "source": source, "saved": False}
+    raise ImageryError("The monthly history could not be calculated. " + " ".join(problems))
+
+
+def latest_periods(today: date) -> tuple[tuple[date, date], tuple[date, date]]:
+    """The last 60 days, and the same days in 2019. So the first result is always up to date.
+
+    From July to October the last 60 days are mostly cloudy in India. Then we use April and May.
+    """
+    start, end = today - timedelta(days=59), today
+    if today.month in (7, 8, 9, 10):
+        start, end = date(today.year, 4, 1), date(today.year, 5, 31)
+    if start.year < end.year:  # around New Year: 2019 would need days of 2018, so move one year on
+        return (start.replace(year=2019), end.replace(year=2020, day=min(end.day, 28))), (start, end)
+    move = lambda day: day.replace(year=2019, day=min(day.day, 28) if day.month == 2 else day.day)
+    return (move(start), move(end)), (start, end)
+
+
+def newest_image(bbox: tuple) -> dict | None:
+    """The latest satellite image of this place: {"date", "cloud", ...}, or None."""
+    today = date.today()
+    try:
+        found = search_scenes(bbox, today - timedelta(days=30), today, 100)
+    except ImageryError:
+        return None
+    return found[-1] if found else None
+
+
+def square_around(bounds: list, side_km: float) -> dict:
+    """A square around the middle of a found place, as GeoJSON."""
+    lat, lon = ((bounds[0][i] + bounds[1][i]) / 2 for i in (0, 1))
+    up = side_km / 2 / 110.574
+    across = side_km / 2 / (111.320 * math.cos(math.radians(lat)))
+    west, south, east, north = (round(value, 6) for value in (lon - across, lat - up, lon + across, lat + up))
+    return {"type": "Polygon", "coordinates": [[[west, south], [east, south], [east, north], [west, north], [west, south]]]}
 
 
 def get_farmland(geometry: dict, folder: Path) -> Path | None:

@@ -370,6 +370,7 @@ def check_forecast(series, name, predict, hide_months=24) -> dict
 
 **`check_forecast` returns** `average_error_ha`, `average_error_percent`, `simple_error_ha`, `better_than_simple`, `inside_range_percent`, `months_tested`, `compared`, `warnings`. It raises `ValueError` if fewer than 6 months can be compared.
 
+- The app calls `imagery.get_history(geometry, library)`. It returns `rows`, `source` and `saved`. It uses Earth Engine first and the open archive second.
 - An unknown value is always `None`. It is never filled in or guessed.
 - The page always shows: "Estimate based on past trends. Not a certain prediction."
 - Change detection gives patches below 5 pixels the category around them, before counting. New key in `thresholds`: `min_patch_pixels`.

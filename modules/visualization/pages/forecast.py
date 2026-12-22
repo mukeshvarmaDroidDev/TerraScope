@@ -10,7 +10,6 @@ from modules.data.time_series import load_series
 from modules.integration import datasets, imagery
 from modules.prediction.evaluate import check_forecast
 from modules.prediction.forecast import predict, yearly_view
-from modules.visualization import theme
 
 KINDS = {  # column: (name, colour, one sentence)
     "vegetation_ha": ("Plants", "#5fae4a", "Land with clearly green plants: trees, bushes, grass and growing crops."),
@@ -20,40 +19,84 @@ KINDS = {  # column: (name, colour, one sentence)
 }
 DISCLAIMER = "Estimate based on past trends. Not a certain prediction."
 SETTINGS = {"displayModeBar": False}
+SELECTED, EXAMPLE = "selected", "example"
 
 
 # ---------------------------------------------------------------- which area
-def choose_series() -> tuple[str, list[dict]] | None:
-    """Return the name and the monthly rows of the chosen area, or None."""
-    sample, drawn = datasets.SAMPLE_HISTORY, st.session_state.get("aoi")
-    options = ([sample["name"]] if sample["path"].exists() else []) + (["My drawn area"] if drawn else [])
+def select_place(text: str, side: int) -> None:
+    """Find the place and make a square around it the selected area, here and in the workspace."""
+    try:
+        places = imagery.search_places(text[:200])
+    except imagery.ImageryError as error:
+        st.error(str(error))
+        return
+    if not places:
+        st.warning("No place found. Try another spelling, or add the state or country.")
+        return
+    area = imagery.square_around(places[0]["bounds"], side)
+    west, south, east, north = imagery.area_details(area)["bbox"]
+    st.session_state.update(aoi=area, place_name=places[0]["name"], place_area=str(area),
+                            focus={"id": f"place {area}", "bounds": [[south, west], [north, east]]}, forecast_area=SELECTED)
+    st.session_state.pop("analysis", None)  # an old result does not belong to the new area
+    measure(area)
+
+
+def measure(area: dict) -> None:
+    """Measure every month of this area. Saved in the session, and on disk for the next visit."""
+    bar = st.progress(0.0, "Looking for all satellite images of this place since 2019")
+    for _ in range(15):
+        st.empty()  # remove the numbers of the last place, so nobody reads them as the new result
+    try:
+        st.session_state.setdefault("histories", {})[str(area)] = imagery.get_history(
+            area, PROCESSED_DIR, lambda done, total: bar.progress(done / total, f"Measuring: {done} of {total}"))
+    except imagery.ImageryError as error:
+        bar.empty()
+        st.error(str(error))
+        return
+    st.rerun()  # draw the page again without the progress bar
+
+
+def choose_series() -> tuple[str, list[dict], str] | None:
+    """Return the name, the monthly rows and the source of the chosen area, or None."""
+    with st.form("place", border=False):
+        text, size, go = st.columns([3, 1, 1.1], vertical_alignment="bottom")
+        wanted = text.text_input("Any place in the world", placeholder="For example: Amaravati, or 17.78, 83.37")
+        side = size.selectbox("Area", [2, 3, 5, 10], index=1, format_func=lambda km: f"{km} x {km} km")
+        if go.form_submit_button("Measure this place", type="primary", width="stretch") and wanted.strip():
+            select_place(wanted.strip(), side)
+
+    sample, area = datasets.SAMPLE_HISTORY, st.session_state.get("aoi")
+    options = ([SELECTED] if area else []) + ([EXAMPLE] if sample["path"].exists() else [])
     if not options:
-        st.info("Draw an area in the workspace first. Then come back to this page.", icon=":material/draw:")
-        st.page_link(theme.WORKSPACE, label="Open workspace", icon=":material/map:")
+        st.info("Search for a place, or draw an area in the workspace.", icon=":material/search:")
         return None
-    left, right = st.columns([1.4, 1], vertical_alignment="bottom")
-    choice = left.radio("Area", options, horizontal=True)
-    if not drawn:
-        right.caption("To use your own area, draw it in the workspace first.")
-    if choice == sample["name"]:
-        return choice, read_sample(str(sample["path"]))
-    details = imagery.area_details(drawn)
+    names = {EXAMPLE: f"Example: {sample['name']}"}
+    if area:
+        found = st.session_state.get("place_area") == str(area)  # false when the user drew another area afterwards
+        names[SELECTED] = st.session_state["place_name"].split(",")[0] if found else "My drawn area"
+    choice = st.radio("Show", options, format_func=names.get, horizontal=True, key="forecast_area")
+    if choice == EXAMPLE:
+        return names[EXAMPLE], read_sample(str(sample["path"])), imagery.EARTH_ENGINE
+    details = imagery.area_details(area)
     problem = imagery.area_problem(details)
     if problem:
         st.warning(problem)
         return None
-    st.caption(f"Your area: {details['area_ha']:,.0f} ha")
+    newest = find_newest(details["bbox"])
+    st.caption(f"{details['area_ha']:,.0f} ha." + (f" Newest satellite image: **{newest['date']}**, {newest['cloud'] or 0:.0f}% cloud."
+                                                   if newest else ""))
     histories = st.session_state.setdefault("histories", {})
-    key = str(drawn)
-    if key not in histories and st.button("Measure every month since 2019", type="primary", icon=":material/timeline:"):
-        bar = st.progress(0.0, "Asking Google Earth Engine. This takes about one minute.")
-        try:
-            histories[key] = imagery.get_history(
-                drawn, PROCESSED_DIR, lambda done, total: bar.progress(done / total, f"Year {done} of {total} is ready"))["rows"]
-        except imagery.ImageryError as error:
-            st.error(str(error))
-        bar.empty()
-    return (choice, histories[key]) if key in histories else None
+    if str(area) not in histories and st.button("Measure every month since 2019", type="primary", icon=":material/timeline:"):
+        measure(area)
+    if str(area) not in histories:
+        return None
+    history = histories[str(area)]
+    return names[SELECTED], history["rows"], history["source"]
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def find_newest(bbox: tuple) -> dict | None:
+    return imagery.newest_image(bbox)
 
 
 @st.cache_data
@@ -193,7 +236,8 @@ def to_csv(series: list[dict]) -> bytes:
 
 
 @st.fragment
-def show_series(area: str, series: list[dict]) -> None:
+def show_series(area: str, series: list[dict], source: str) -> None:
+    st.subheader(area, anchor=False)
     name = st.segmented_control("What to show", list(KINDS), default="vegetation_ha", required=True,
                                 format_func=lambda key: KINDS[key][0], key="forecast_kind")
     st.caption(KINDS[name][2])
@@ -202,7 +246,9 @@ def show_series(area: str, series: list[dict]) -> None:
     years = yearly_view(series, forecast, name)
     show_numbers(series, name, answer, years)
     if forecast:
-        st.warning("  \n".join([f"**{DISCLAIMER}**", *answer["forecast"]["warnings"]]), icon=":material/info:")
+        weak = answer["test"] and not answer["test"]["better_than_simple"]
+        notes = ["**Our test failed for this place. Look at the measured months, not at the estimate.**"] if weak else []
+        st.warning("  \n".join([f"**{DISCLAIMER}**", *notes, *answer["forecast"]["warnings"]]), icon=":material/info:")
     else:
         st.info("There is no estimate. " + " ".join(answer["reasons"]))
 
@@ -226,7 +272,9 @@ def show_series(area: str, series: list[dict]) -> None:
         with rain:
             if any(row["rain_mm"] is not None for row in series):
                 st.plotly_chart(rain_chart(series), width="stretch", config=SETTINGS)
-            st.caption("Rain comes from CHIRPS. It helps to explain a green or dry month. It is not used in the estimate.")
+                st.caption("Rain comes from CHIRPS. It helps to explain a green or dry month. It is not used in the estimate.")
+            else:
+                st.info("Rain is only available when the app uses Google Earth Engine. The estimate does not need it.")
     if test.open:
         with test:
             show_test(answer, name)
@@ -236,13 +284,13 @@ def show_series(area: str, series: list[dict]) -> None:
             st.download_button("Download the monthly data (CSV)", lambda: to_csv(series), file_name="terrascope_monthly.csv", mime="text/csv")
             if answer["forecast"]:
                 st.markdown(f"**Method:** {answer['forecast']['method']}")
-            st.caption("Areas: Sentinel-2 L2A (Copernicus), one median image per month, calculated with Google Earth Engine. "
+            st.caption(f"Areas: Sentinel-2 L2A (Copernicus), one median image per month. Source: {source}. "
                        "Rain: CHIRPS. Hectares are the share of the clear pixels x the whole area.")
 
 
 st.html("<style>.stMainBlockContainer { padding-top: 5rem; } .stMainBlockContainer h1 { font-size: 2.6rem; padding: 0 0 0.6rem; }</style>")
 st.title("Forecast", anchor=False)
-st.markdown("Every month since 2019, measured by satellite, and what the next two years look like **if the past trend continues**.")
+st.markdown("Choose any place. See every month since 2019, measured by satellite, and what the next two years look like **if the past trend continues**.")
 chosen = choose_series()
 if chosen:
     show_series(*chosen)

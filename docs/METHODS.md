@@ -77,7 +77,16 @@ File: `modules/data/time_series.py`. For every month since January 2019, Google 
 - If less than 60% of the area is clear, the month stays **empty**. We never fill it in.
 - Rain comes from CHIRPS. It is shown to help explain a month. The forecast does not use it.
 
-The calculation runs on Google's computers. Only the numbers are sent to us. About 95 months took about 30 seconds for an area of 891 ha.
+It works for **any place**. There are two ways, with the same rules:
+
+| Way | When | Difference |
+|---|---|---|
+| Google Earth Engine | If the app has a login for it | All images of the month, 10 m pixels, with rain |
+| Open archive | Without a login, or if Earth Engine fails | The 3 clearest days of the month, 20 m pixels, without rain |
+
+The two ways give slightly different numbers. The page always names the source.
+
+With Earth Engine, the calculation runs on Google's computers. Only the numbers are sent to us. About 95 months took about 30 seconds for an area of 891 ha.
 
 ## 7. Forecast
 
