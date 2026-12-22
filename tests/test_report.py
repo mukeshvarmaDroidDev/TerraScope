@@ -109,6 +109,7 @@ def test_no_change_and_equal_changes_are_worded_correctly(practice):
 
 def run_app():
     app = AppTest.from_file(APP, default_timeout=60).run()
+    app.switch_page("modules/visualization/pages/workspace.py").run()
     next(radio for radio in app.radio if radio.label == "Images").set_value("Practice data").run()
     return next(button for button in app.button if button.label == "Run analysis").click().run()
 

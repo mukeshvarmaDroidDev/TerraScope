@@ -6,6 +6,10 @@ from pathlib import Path
 
 from config.settings import PROCESSED_DIR, PROJECT_ROOT, RAW_DIR
 
+# The four ways to choose images in the workspace
+DRAW, PREPARED = "Draw an area", "Prepared study area"
+UPLOAD, PRACTICE = "Upload images", "Practice data"
+
 PERIOD_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$")
 
 
@@ -70,7 +74,8 @@ def practice_files() -> dict[str, Path]:
     """Synthetic practice files. They are created the first time they are needed."""
     folder = PROCESSED_DIR / "test_data"
     files = {"before": folder / "before_aligned.tif", "after": folder / "after_aligned.tif",
-             "cropland": folder / "cropland.tif", "reference": folder / "reference.csv"}
+             "cropland": folder / "cropland.tif", "reference": folder / "reference.csv",
+             "change_map": folder / "change_map.tif"}
     if not all(path.exists() for path in files.values()):
         import runpy  # runs our script by its path, like "python tests/make_test_data.py"
         runpy.run_path(str(PROJECT_ROOT / "tests" / "make_test_data.py"))["make_test_data"]()

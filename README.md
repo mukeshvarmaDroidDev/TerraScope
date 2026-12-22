@@ -40,9 +40,26 @@ Run these from the project folder, with the environment active.
 | Run all tests | `python -m pytest` |
 | Create practice files | `python tests/make_test_data.py` |
 
+The app opens in the **Workspace**: find a place, draw an area on the map, choose two date ranges and press **Run analysis**.
+
 To try the app without satellite images, choose **Practice data** and press **Run analysis**. Practice data is a drawn pattern, not a satellite image. Reports made from it are marked "TEST REPORT".
 
-## Add real images
+## Live download from Google Earth Engine
+
+Only the computer that runs the app needs this. You need a Google Cloud project that is registered for Earth Engine.
+
+```bash
+pip install -r requirements-gee.txt
+earthengine authenticate
+export GEE_PROJECT=your-project-id          # macOS
+$env:GEE_PROJECT = "your-project-id"        # Windows PowerShell
+```
+
+Then start the app from the same window. Never put the project login or keys in Git. A drawn area can be up to 9 x 9 km, because of the Earth Engine download limit.
+
+**Check available images** needs no login. It uses the public Earth Search catalogue. Place search uses OpenStreetMap Nominatim, which allows one search per second for the whole app ([policy](https://operations.osmfoundation.org/policies/nominatim/)).
+
+## Add real images yourself
 
 Images are not stored in Git. Put them in this layout and the app will find them:
 
@@ -75,9 +92,14 @@ two images -> check -> align -> detect changes -> measure -> dashboard and PDF r
 | `config/settings.py` | Shared names, codes, colours and limits | Member 1 |
 | `modules/integration/pipeline.py` | Runs every step in order and checks each result | Member 1 |
 | `modules/integration/input_checks.py` | Finds unusable images before the analysis starts | Member 1 |
+| `modules/integration/imagery.py` | Place search, image list and the link to Earth Engine | Member 1 |
 | `modules/integration/datasets.py` | Finds the study areas in `data/raw/` | Member 1 |
 | `modules/integration/placeholders.py` | Temporary stand-ins for unfinished modules | Member 1 |
-| `modules/visualization/` | Dashboard and pictures | Member 1 |
+| `modules/visualization/pages/` | One file per page. `workspace.py` is the main one | Member 1 |
+| `modules/visualization/workspace_map.*` | The interactive map (Leaflet) | Member 1 |
+| `static/globe.js` | The turning Earth on the homepage and at the start of the workspace | Member 1 |
+| `modules/visualization/dashboard.py` | The results panel | Member 1 |
+| `modules/visualization/theme.py`, `images.py` | Design system and pictures | Member 1 |
 | `modules/reporting/report_generator.py` | PDF report | Member 1 |
 | `modules/data/` | Satellite download and alignment | Member 2 |
 | `modules/detection/change_detection.py` | Change detection | Member 3 |
@@ -96,7 +118,7 @@ The exact function names and return values are in [docs/INTEGRATION_CONTRACT.md]
 | "no map location" | Use the original GeoTIFF, not a screenshot or converted image |
 | "too large" | Export a smaller area |
 | "different places" | Choose two images of the same area |
-| The background map is empty | Check the internet, or set Background to "Plain (works offline)" |
+| The background map is empty | Check the internet, or choose "No background" in the Layers panel |
 | The disk is filling up | Each run can use about 90 MB. Delete old run folders in `data/processed/` |
 
 ## Limitations

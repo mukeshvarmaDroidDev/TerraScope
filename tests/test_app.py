@@ -5,12 +5,14 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from config.settings import CHANGE_CLASS_IDS, CLASSES
 from make_test_data import make_test_data
 from modules.integration import datasets, pipeline, placeholders
 
+PAGES = "modules/visualization/pages/"
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
@@ -37,10 +39,20 @@ def raw_dir(tmp_path):
     return tmp_path / "raw"
 
 
-def start_app():
+def open_page(name):
     app = AppTest.from_file(APP, default_timeout=60).run()
+    app.switch_page(f"{PAGES}{name}.py").run()
     assert not app.exception
     return app
+
+
+def start_app():
+    return open_page("workspace")
+
+
+def html_of(app):
+    """All HTML and Markdown text of the page."""
+    return " ".join([item.proto.body for item in app.get("html")] + [item.value for item in app.markdown])
 
 
 def run_button(app):
@@ -61,13 +73,54 @@ def test_broken_area_file_does_not_hide_images(raw_dir):
     assert list(datasets.list_study_areas(raw_dir)) == ["my_town"]
 
 
-def test_start_page_lists_every_category_and_disappears_after_a_run():
-    app = start_app_with_practice()
-    assert any(title.value == "See how the land has changed" for title in app.title)
-    page = " ".join(text.value for text in app.markdown)
-    assert all(CLASSES[class_id] in page for class_id in CHANGE_CLASS_IDS)
-    app = run_button(app).click().run()
-    assert all(title.value != "See how the land has changed" for title in app.title)
+def test_home_page_lists_every_category_and_disappears_after_a_run():
+    app = open_page("home")
+    assert app.title[0].value == "See How Our Land Is Changing."
+    page = html_of(app)
+    assert all(CLASSES[class_id] in page for class_id in [0, *CHANGE_CLASS_IDS, 255])
+    app = run_button(start_app_with_practice()).click().run()
+    assert all(title.value != "See How Our Land Is Changing." for title in app.title)
+
+
+def test_home_page_labels_the_demo_and_shows_calculated_areas():
+    page = html_of(open_page("home"))
+    assert "DEMO DATA – NOT REAL-WORLD RESULTS" in page
+    for area in ("90.0 ha", "70.0 ha", "56.0 ha", "32.0 ha", "39.0 ha", "287.0 ha"):
+        assert area in page
+
+
+def test_home_page_opens_even_if_the_demo_cannot_be_made(monkeypatch):
+    def broken(*args):
+        raise ValueError("test error")
+    monkeypatch.setattr(datasets, "practice_files", broken)
+    st.cache_data.clear()
+    app = open_page("home")
+    assert not app.exception
+    assert any("not available" in info.value for info in app.info)
+    assert app.header[-1].value == "Ready to Explore What's Changing?"
+
+
+def test_demo_button_opens_the_workspace_with_practice_data():
+    app = open_page("home")
+    next(button for button in app.button if button.label == "Try the demo in the app").click().run()
+    assert not app.exception
+    assert next(radio for radio in app.radio if radio.label == "Images").value == "Practice data"
+
+
+def test_explore_page_opens_a_prepared_area(raw_dir, monkeypatch):
+    monkeypatch.setattr(datasets.list_study_areas, "__defaults__", (raw_dir,))
+    app = open_page("explore")
+    assert "My Town" in html_of(app)
+    next(button for button in app.button if button.label == "Analyse this area").click().run()
+    assert not app.exception
+    assert app.selectbox(key="study_area").value == "My Town"
+
+
+def test_result_is_kept_when_visiting_another_page():
+    app = run_button(start_app_with_practice()).click().run()
+    app.switch_page(PAGES + "about.py").run()
+    app.switch_page(PAGES + "workspace.py").run()
+    assert app.header[0].value == "Practice area"
 
 
 def test_practice_run_is_clearly_labelled():
@@ -86,7 +139,9 @@ def start_app_with_practice():
 
 def test_prepared_area_run(raw_dir, monkeypatch):
     monkeypatch.setattr(datasets.list_study_areas, "__defaults__", (raw_dir,))
-    app = run_button(start_app()).click().run()
+    app = start_app()
+    next(radio for radio in app.radio if radio.label == "Images").set_value("Prepared study area").run()
+    app = run_button(app).click().run()
     assert not app.exception
     assert app.header[0].value == "My Town"
     assert any("per year" in metric.label for metric in app.metric)
@@ -110,8 +165,25 @@ def test_no_category_selected_does_not_crash():
     assert not app.exception
 
 
-@pytest.mark.parametrize("page", ["Project status", "How it works"])
-def test_other_pages_open(page):
-    app = start_app()
-    next(radio for radio in app.radio if radio.label == "Page").set_value(page).run()
-    assert not app.exception and app.header
+@pytest.mark.parametrize("name, words", [
+    ("explore", "Explore"), ("methodology", "How it works"), ("about", "Project status")])
+def test_other_pages_open_with_a_footer(name, words):
+    app = open_page(name)
+    titles = [item.value for item in [*app.title, *app.header]]
+    assert words in titles
+    assert "A hackathon project" in html_of(app)
+
+
+def test_the_app_opens_in_the_workspace():
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    assert not app.exception
+    assert next(radio for radio in app.radio if radio.label == "Images").value == "Draw an area"
+    assert run_button(app).disabled  # nothing is selected yet
+
+
+def test_a_place_on_the_explore_page_opens_the_map_there():
+    app = open_page("explore")
+    app.button(key="open_place_0").click().run()
+    assert not app.exception
+    assert app.session_state["focus"]["id"] == "place Visakhapatnam"
+    assert next(radio for radio in app.radio if radio.label == "Images").value == "Draw an area"
