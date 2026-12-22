@@ -7,7 +7,7 @@ import streamlit as st
 from config.settings import APP_TITLE
 from modules.visualization import theme
 
-st.set_page_config(page_title=APP_TITLE, page_icon=str(theme.STATIC_DIR / "logo_mark.svg"), layout="wide")
+st.set_page_config(page_title=APP_TITLE, page_icon=str(theme.STATIC_DIR / "logo_mark.png"), layout="wide")
 
 # Streamlit forgets a widget's value when its page closes. Saving it again keeps
 # the user's choice while they visit other pages.
