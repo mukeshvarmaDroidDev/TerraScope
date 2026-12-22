@@ -4,7 +4,7 @@ from datetime import date, datetime
 import streamlit as st
 
 from config.settings import (APP_TITLE, BANDS, CHANGE_CLASS_IDS, CLASS_COLORS, CLASSES,
-                             PROCESSED_DIR)
+                             LIMITATIONS, PROCESSED_DIR)
 from modules.integration.datasets import find_reference, list_study_areas, practice_files
 from modules.integration.pipeline import TEAM_FUNCTIONS, PipelineError, load_function, run_pipeline
 from modules.visualization.dashboard import color_label, show_dashboard
@@ -188,13 +188,7 @@ def about_page() -> None:
 4. **Check:** if a person has labelled points, the result is compared with them.
 """)
     st.subheader("Limitations")
-    st.markdown("""
-- Changes smaller than about 10 m cannot be seen reliably.
-- Bare soil and buildings look alike, so urban expansion may be too high.
-- Images from different seasons can show normal crop cycles as change.
-- The app shows what changed, not why.
-- Environmental indicators are estimates, not field measurements.
-""")
+    st.markdown("\n".join(f"- {text}" for text in LIMITATIONS))
 
 
 def main() -> None:

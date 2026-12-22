@@ -1,0 +1,109 @@
+# TerraScope
+
+TerraScope compares two satellite images of the same place from different dates. It shows what changed on the land, measures the area in hectares, and gives simple environmental indicators.
+
+It looks for five changes: vegetation loss, urban expansion, agricultural change, water gain and water loss.
+
+## Setup
+
+You need Python 3.11 or 3.12, and Git.
+
+**macOS**
+
+```bash
+git clone https://github.com/mukeshvarmaDroidDev/TerraScope.git
+cd TerraScope
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+**Windows (PowerShell)**
+
+```powershell
+git clone https://github.com/mukeshvarmaDroidDev/TerraScope.git
+cd TerraScope
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+If Windows blocks the activate command, run `Set-ExecutionPolicy -Scope Process Bypass` in the same window and try again.
+
+## Run
+
+Run these from the project folder, with the environment active.
+
+| Task | Command |
+|---|---|
+| Start the app | `python -m streamlit run app.py` |
+| Run all tests | `python -m pytest` |
+| Create practice files | `python tests/make_test_data.py` |
+
+To try the app without satellite images, choose **Practice data** and press **Run analysis**. Practice data is a drawn pattern, not a satellite image. Reports made from it are marked "TEST REPORT".
+
+## Add real images
+
+Images are not stored in Git. Put them in this layout and the app will find them:
+
+```text
+data/raw/<area>/2019-01-01_2019-02-28.tif               earlier image, <start>_<end>
+data/raw/<area>/2024-01-01_2024-02-28.tif               later image
+data/raw/<area>/area.json                               optional: {"name": "...", "source": "..."}
+data/raw/<area>/cropland.tif                            optional: ESA WorldCover map
+data/raw/<area>/reference_2019-01-01_2024-01-01.csv     optional: hand-labelled points
+```
+
+Each image must be:
+
+- A GeoTIFF with a map location
+- In the band order B02, B03, B04, B08, B11 (Sentinel-2)
+- Reflectance x 10000 as whole numbers, or 0 to 1 as decimals
+- At most 1500 x 1500 pixels (15 x 15 km)
+
+Use the same months in both years. Otherwise normal crop cycles look like land change.
+
+## How it works
+
+```text
+two images -> check -> align -> detect changes -> measure -> dashboard and PDF report
+```
+
+| File | Purpose | Owner |
+|---|---|---|
+| `app.py` | Starts the app and handles the user's choices | Member 1 |
+| `config/settings.py` | Shared names, codes, colours and limits | Member 1 |
+| `modules/integration/pipeline.py` | Runs every step in order and checks each result | Member 1 |
+| `modules/integration/input_checks.py` | Finds unusable images before the analysis starts | Member 1 |
+| `modules/integration/datasets.py` | Finds the study areas in `data/raw/` | Member 1 |
+| `modules/integration/placeholders.py` | Temporary stand-ins for unfinished modules | Member 1 |
+| `modules/visualization/` | Dashboard and pictures | Member 1 |
+| `modules/reporting/report_generator.py` | PDF report | Member 1 |
+| `modules/data/` | Satellite download and alignment | Member 2 |
+| `modules/detection/change_detection.py` | Change detection | Member 3 |
+| `modules/analysis/impact_analysis.py` | Areas, indicators and accuracy | Member 4 |
+
+The exact function names and return values are in [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md). The reasons for our choices are in [docs/TerraScope_Team_Guide.pdf](docs/TerraScope_Team_Guide.pdf).
+
+**Project status** in the app shows which modules are connected. While a module is missing, a placeholder is used and its output is not real.
+
+## Common problems
+
+| Problem | What to do |
+|---|---|
+| `No module named ...` | Activate the environment, then run `pip install -r requirements.txt` again |
+| `No module named config` | Run the command from the project folder |
+| "no map location" | Use the original GeoTIFF, not a screenshot or converted image |
+| "too large" | Export a smaller area |
+| "different places" | Choose two images of the same area |
+| The background map is empty | Check the internet, or set Background to "Plain (works offline)" |
+| The disk is filling up | Each run can use about 90 MB. Delete old run folders in `data/processed/` |
+
+## Limitations
+
+- Changes smaller than about 10 m cannot be seen reliably.
+- Bare soil and buildings look alike, so urban expansion may be too high.
+- Images from different seasons can show normal crop cycles as change.
+- The app shows what changed, not why.
+- Environmental indicators are estimates, not field measurements.
+- Without hand-labelled points, the accuracy is unknown and shown as "Not validated".

@@ -1,5 +1,6 @@
 """Shows the results of one analysis. app.py calls only show_dashboard()."""
 import math
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -7,12 +8,20 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from config.settings import CHANGE_CLASS_IDS, CLASS_COLORS, CLASSES
+from modules.reporting.report_generator import (create_report, format_area, format_indicator,
+                                                list_indicators)
 from modules.visualization import images
 
 # Every run has its own folder, so a path always means the same picture.
 # Caching avoids reading the files again each time a user moves a slider.
 load_pictures = st.cache_data(images.read_rgb_pair, max_entries=5, show_spinner=False)
 load_class_map = st.cache_data(images.read_class_map, max_entries=5, show_spinner=False)
+
+
+@st.cache_data(max_entries=5, show_spinner="Preparing the PDF report")
+def load_report(run_dir: str, _result: dict, _context: dict) -> bytes:
+    """Build the PDF once per run. Streamlit ignores names that start with _ as keys."""
+    return create_report(_result, _context)
 
 
 def color_label(color: str, text: str) -> str:
@@ -38,6 +47,7 @@ def show_dashboard(result: dict, context: dict) -> None:
         show_indicators(result, context)
         show_validation(result)
     show_details(result, context)
+    show_downloads(result, context)
 
 
 def show_warnings(result: dict, context: dict) -> None:
@@ -50,13 +60,6 @@ def show_warnings(result: dict, context: dict) -> None:
         st.info("Practice data: a drawn pattern, not a satellite image.", icon="🧪")
     for message in result["warnings"]:
         st.warning(message)
-
-
-def format_area(result: dict, class_id: int) -> str:
-    """A category that was not analysed must not look like 'no change found'."""
-    if class_id in result["changes"]["skipped_categories"]:
-        return "Not analysed"
-    return f"{result['analysis']['area_ha'][class_id]:,.1f} ha"
 
 
 def show_summary(result: dict) -> None:
@@ -157,17 +160,10 @@ def show_areas(result: dict, chosen: list[int]) -> None:
 
 def show_indicators(result: dict, context: dict) -> None:
     st.subheader("Environmental impact indicators")
-    indicators = list(result["analysis"]["indicators"])
-    if context["years"]:
-        indicators.append({
-            "name": "Average change per year", "unit": "ha per year",
-            "value": result["analysis"]["total_changed_ha"] / context["years"],
-            "explanation": f"Total changed area divided by {context['years']:.1f} years."})
+    indicators = list_indicators(result, context)
     for start in range(0, len(indicators), 4):
         for column, item in zip(st.columns(4), indicators[start:start + 4]):
-            value = item["value"]
-            text = value if isinstance(value, str) else f"{value:,.2f}"
-            column.metric(f"{item['name']} ({item['unit']})" if item["unit"] else item["name"], text)
+            column.metric(*format_indicator(item))
             column.caption(item["explanation"])
     st.caption("Indicators are estimates from land change, not field measurements.")
 
@@ -185,7 +181,8 @@ def show_validation(result: dict) -> None:
     st.markdown('**Per category** ("None" means it could not be calculated)')
     scores = pd.DataFrame([validation["per_class"].get(label, {}) for label in validation["labels"]])
     scores.insert(0, "category", names)
-    st.dataframe(scores, hide_index=True, width="stretch")
+    st.dataframe(scores, hide_index=True, width="stretch", column_config={
+        name: st.column_config.NumberColumn(format="%.2f") for name in ("precision", "recall", "f1")})
     st.markdown("**Confusion matrix:** rows are the true category, columns are our result")
     st.dataframe(pd.DataFrame(validation["confusion_matrix"], index=names, columns=names),
                  width="stretch")
@@ -209,6 +206,19 @@ def show_details(result: dict, context: dict) -> None:
                 st.json(metadata, expanded=False)
         for text in (result["analysis"] or {}).get("limitations", []):
             st.markdown(f"- {text}")
-    st.download_button("Download change map (GeoTIFF)",
-                       Path(changes["change_map_path"]).read_bytes(),
-                       file_name="terrascope_change_map.tif", mime="image/tiff")
+
+
+def show_downloads(result: dict, context: dict) -> None:
+    st.subheader("Downloads")
+    left, right = st.columns(2)
+    if result["analysis"] is None:
+        left.warning("No PDF report: the area analysis failed, so a report would be misleading.")
+    else:
+        area = re.sub(r"[^A-Za-z0-9]+", "_", context["area_name"]).strip("_") or "area"
+        left.download_button("Download report (PDF)",
+                             load_report(str(result["run_dir"]), result, context),
+                             file_name=f"TerraScope_{area}.pdf", mime="application/pdf",
+                             type="primary", width="stretch")
+    right.download_button("Download change map (GeoTIFF)",
+                          Path(result["changes"]["change_map_path"]).read_bytes(),
+                          file_name="terrascope_change_map.tif", mime="image/tiff", width="stretch")
