@@ -52,6 +52,15 @@ def format_area(result: dict, class_id: int) -> str:
     return f"{result['analysis']['area_ha'][class_id]:,.1f} ha"
 
 
+def list_totals(result: dict) -> list[tuple[str, str]]:
+    """The three headline numbers as (label, text), added up from Member 4's areas."""
+    analysis = result["analysis"]
+    valid = sum(analysis["area_ha"].values())
+    changed = sum(analysis["percent"][c] for c in CHANGE_CLASS_IDS)
+    return [("Valid area", f"{valid:,.1f} ha"), ("Total changed", f"{analysis['total_changed_ha']:,.1f} ha"),
+            ("Share changed", f"{changed:.2f}%")]
+
+
 def list_indicators(result: dict, context: dict) -> list[dict]:
     """Member 4's indicators, plus the yearly rate when we know both dates."""
     indicators = list(result["analysis"]["indicators"])
@@ -222,7 +231,7 @@ def page_results(result: dict, context: dict) -> list:
         area = format_area(result, class_id)
         rows.append([CLASSES[class_id], area] + (["-", "-"] if area == NOT_ANALYSED else [
             f"{analysis['percent'][class_id]:.2f}%", str(analysis["pixel_counts"][class_id])]))
-    rows.append(["Total changed", f"{analysis['total_changed_ha']:,.1f} ha", "", ""])
+    rows += [[label, value, "", ""] for label, value in list_totals(result)]
 
     indicators = [["Indicator", "Value", "How it is calculated"]]
     for item in list_indicators(result, context):

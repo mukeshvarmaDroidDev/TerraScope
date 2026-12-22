@@ -112,6 +112,7 @@ def test_missing_optional_files_do_not_stop_the_run(data, tmp_path):
 # --- The same through the app, as a user would do it ---
 def upload(before: bytes, after: bytes):
     app = AppTest.from_file(APP, default_timeout=60).run()
+    app.switch_page("modules/visualization/pages/workspace.py").run()
     next(r for r in app.radio if r.label == "Images").set_value("Upload images").run()
     app.file_uploader[0].set_value(("before.tif", before, "image/tiff"))
     app.file_uploader[1].set_value(("after.tif", after, "image/tiff"))

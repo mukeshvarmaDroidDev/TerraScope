@@ -1,6 +1,6 @@
 # Integration Contract: TerraScope
 
-**Version:** 1.3 (approved 2026-12-22, see section 10)
+**Version:** 1.4 (changes since 1.3 are waiting for team approval, see section 12)
 
 This file is the single source of truth for how the modules communicate.
 If code and this file disagree, fix the code or agree on a new version of this file.
@@ -212,8 +212,8 @@ If steps 3 or 4 fail, the run stops. If step 5 fails, the dashboard still shows 
 
 ## 8. Not in version 1
 
-- Live satellite downloads inside the app. Images are downloaded beforehand.
-- Drawing a custom area on the map. Users choose from prepared areas or upload images. Adding this needs a new argument in `prepare_images`.
+- Radar images (Sentinel-1) and estimated NDVI under cloud.
+- Saved analyses for each user.
 
 ## 9. Before you merge
 
@@ -324,3 +324,19 @@ def detect_changes(before_path, after_path, output_path, cropland_path=None) -> 
 | 1.1 | Added section 11 and the cropland decisions |
 | 1.2 | Split water into Water gain (4) and Water loss (5). Renamed codes 0, 2 and 255. Removed `water_gain_pixels` and `water_loss_pixels`, which are no longer needed |
 | 1.3 | Added Earth Engine acquisition, date-range file names and image metadata. Image limit is now 1500 x 1500. The 2022 offset is no longer corrected by us. Sections 5.2, 5.3 and 6 now match section 11. Renamed the app to TerraScope |
+| 1.4 | Added live download from the map workspace, section 13 |
+
+## 13. Live download from the workspace (v1.4)
+
+If this section conflicts with an earlier one, this section wins. It describes the function that Member 2 has written, which replaces `acquire_image` for the app.
+
+```python
+def download_sentinel2_pair(bbox, before_dates, after_dates, output_dir="data/raw", *,
+                            crs="EPSG:32644", scale=10, project_id=None) -> dict
+```
+
+- `bbox` is `(min_lon, min_lat, max_lon, max_lat)`. Each dates value is `(start, end)` as `YYYY-MM-DD`. The end day is not included, so Member 1 passes one day more.
+- The result must contain `before_file` and `after_file`: paths of two GeoTIFFs with named bands and reflectance from 0 to 1. All other keys are shown to the user as image details.
+- Member 1 (`modules/integration/imagery.py`) chooses the UTM zone, limits the area to 12 x 12 km, and sets every pixel outside the drawn shape to nodata. After that, the normal pipeline runs unchanged.
+- The app works without this module. It then shows that live download is pending.
+- The Google project comes from `GEE_PROJECT`. No credentials in code, logs or Git.

@@ -5,7 +5,9 @@ from io import BytesIO
 import numpy as np
 import rasterio
 from PIL import Image
-from rasterio.warp import transform
+from rasterio.transform import from_bounds
+from rasterio.warp import (Resampling, calculate_default_transform, reproject, transform,
+                           transform_bounds)
 
 from config.settings import CLASS_COLORS, MAX_DISPLAY_SIZE, NODATA_CLASS
 
@@ -85,3 +87,64 @@ def to_data_uri(picture: np.ndarray) -> str:
     buffer = BytesIO()
     Image.fromarray(picture).save(buffer, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
+
+
+# ---------------------------------------------------------------- pictures for the web map
+def web_grid(path) -> tuple:
+    """Size, position and [[south, west], [north, east]] of a picture for a web map.
+
+    Web maps use their own projection (EPSG:3857). Drawing our UTM image without
+    converting it would tilt it slightly against the streets below.
+    """
+    with rasterio.open(path) as src:
+        where, width, height = calculate_default_transform(
+            src.crs, "EPSG:3857", src.width, src.height, *src.bounds)
+    factor = max(1.0, max(width, height) / MAX_DISPLAY_SIZE)
+    left, top, right, bottom = where.c, where.f, where.c + where.a * width, where.f + where.e * height
+    width, height = int(width / factor), int(height / factor)
+    where = from_bounds(left, bottom, right, top, width, height)
+    west, south, east, north = transform_bounds("EPSG:3857", "EPSG:4326", left, bottom, right, top)
+    return where, width, height, [[south, west], [north, east]]
+
+
+def to_web(path, bands: list[int], grid: tuple, nodata) -> np.ndarray:
+    """Read some bands on the web grid. Nearest neighbour never mixes category codes."""
+    where, width, height, _ = grid
+    with rasterio.open(path) as src:
+        output = np.full((len(bands), height, width), nodata, dtype=src.dtypes[0])
+        reproject(rasterio.band(src, bands), output, dst_transform=where, dst_crs="EPSG:3857",
+                  dst_nodata=nodata, resampling=Resampling.nearest)
+    return output
+
+
+def webp_uri(picture: np.ndarray, lossless: bool = False) -> str:
+    buffer = BytesIO()
+    Image.fromarray(picture).save(buffer, format="WEBP", quality=88, lossless=lossless)
+    return "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode()
+
+
+def map_layers(before_path, after_path, change_map_path) -> dict:
+    """Everything the workspace map draws after an analysis."""
+    grid = web_grid(change_map_path)
+    layers = {"bounds": grid[3], "images": {}, "classes": {}}
+
+    names = []
+    for path in (before_path, after_path):
+        with rasterio.open(path) as src:
+            names.append(list(src.descriptions))
+    if all(band in found for band in ("B04", "B03", "B02") for found in names):
+        pair = [np.moveaxis(to_web(path, [found.index(b) + 1 for b in ("B04", "B03", "B02")], grid, np.nan), 0, -1)
+                for path, found in zip((before_path, after_path), names)]
+        values = np.concatenate([image[np.isfinite(image)] for image in pair])
+        low, high = np.percentile(values, [2, 98]) if values.size else (0, 1)  # same limits for both
+        for key, image in zip(("before", "after"), pair):
+            visible = np.isfinite(image).all(axis=2)
+            color = np.nan_to_num(np.clip((image - low) / max(high - low, 1e-6), 0, 1))
+            rgba = np.dstack([color * 255, visible * 255]).astype("uint8")
+            layers["images"][key] = webp_uri(rgba)
+
+    codes = to_web(change_map_path, [1], grid, NODATA_CLASS)[0]
+    for class_id in CLASS_COLORS:
+        overlay = color_overlay(np.where(codes == class_id, codes, 0), [class_id])
+        layers["classes"][class_id] = webp_uri(overlay, lossless=True)
+    return layers

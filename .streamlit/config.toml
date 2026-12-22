@@ -1,6 +1,31 @@
-[theme]
-base = "light"
-primaryColor = "#1f6f54"
+[server]
+enableStaticServing = true
+
+[client]
+toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#1f6f54"
+backgroundColor = "#fafbf9"
+secondaryBackgroundColor = "#eef2ee"
+textColor = "#1c2421"
+borderColor = "#dbe2dc"
+baseRadius = "8px"
+headingFont = "Schibsted Grotesk, sans-serif"
+
+[[theme.fontFaces]]
+family = "Schibsted Grotesk"
+url = "app/static/schibsted-grotesk.woff2"
+weight = "400 900"
+style = "normal"
+
+[theme.sidebar]
+primaryColor = "#3fa57f"
+backgroundColor = "#17211d"
+secondaryBackgroundColor = "#26342d"
+textColor = "#e9f0ec"
+borderColor = "#3b4c43"
