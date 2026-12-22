@@ -1,20 +1,22 @@
-"""Connects the team's modules: preprocess -> detect -> analyse -> validate."""
+"""Connects the team's modules: prepare images -> detect changes -> analyse.
+
+The function names and return values are defined in docs/INTEGRATION_CONTRACT.md.
+"""
 import importlib
+from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 import rasterio
-from rasterio.crs import CRS
-from rasterio.warp import Resampling, reproject
 
-from config.settings import BANDS, CLASSES, NODATA_CLASS
+from config.settings import BANDS, CLASSES, NODATA_CLASS, PROCESSED_DIR
 from modules.integration import placeholders
 
 # function name: (file that should contain it, owner)
 TEAM_FUNCTIONS = {
-    "preprocess_pair": ("modules.data.preprocessing", "Member 2"),
+    "prepare_images": ("modules.data.preprocessing", "Member 2"),
     "detect_changes": ("modules.detection.change_detection", "Member 3"),
-    "analyze_impact": ("modules.analysis.impact_analysis", "Member 4"),
-    "validate": ("modules.analysis.impact_analysis", "Member 4"),
+    "analyze_changes": ("modules.analysis.impact_analysis", "Member 4"),
 }
 
 
@@ -37,65 +39,86 @@ def load_function(name: str):
 
 
 # --- Contract checks: catch a wrong return value where it happens ---
-def need_keys(result, keys):
+def need_keys(result, keys: str) -> None:
     if not isinstance(result, dict):
-        raise ValueError("must return a dict")
-    missing = [k for k in keys if k not in result]
+        raise ValueError("must return a dictionary")
+    missing = [key for key in keys.split() if key not in result]
     if missing:
         raise ValueError(f"result is missing {missing}")
 
 
-def check_data(data):
-    need_keys(data, ["before", "after", "valid_mask", "crs", "transform"])
-    shape = data["before"].shape
-    if len(shape) != 3 or shape[0] != len(BANDS) or data["after"].shape != shape:
-        raise ValueError("'before' and 'after' must both be (5, height, width)")
-    if data["valid_mask"].shape != shape[1:] or data["valid_mask"].dtype != bool:
-        raise ValueError("'valid_mask' must be a bool array (height, width)")
-    if not data["valid_mask"].any():
-        raise ValueError("no pixel is usable on both dates")
-    if not data["crs"] or not CRS.from_user_input(data["crs"]).is_projected:
-        raise ValueError("images need a CRS in metres (UTM), or areas will be wrong")
-
-
-def check_changes(changes, data):
-    need_keys(changes, ["class_map", "indices"])
-    if changes["class_map"].shape != data["valid_mask"].shape:
-        raise ValueError("'class_map' size does not match the images")
-    unknown = set(np.unique(changes["class_map"]).tolist()) - set(CLASSES)
-    if unknown:
-        raise ValueError(f"unknown class ids {sorted(unknown)}")
-
-
-def check_impact(impact):
-    need_keys(impact, ["area_table", "indicators"])
-    columns = {"class_id", "class_name", "pixels", "area_ha", "percent"}
-    missing = columns - set(impact["area_table"].columns)
-    if missing:
-        raise ValueError(f"'area_table' is missing columns {sorted(missing)}")
-
-
-def check_validation(validation):
-    if validation is not None:
-        need_keys(validation, ["overall_accuracy", "per_class", "confusion_matrix"])
-
-
-def read_reference(path, data):
-    """Read the hand-labelled map and place it on the same grid as our result."""
-    output = np.full(data["valid_mask"].shape, NODATA_CLASS, dtype="uint8")
+def read_grid(path) -> tuple:
+    """The three things that must ALL match for two images to line up."""
     with rasterio.open(path) as src:
-        reproject(rasterio.band(src, 1), output,
-                  dst_transform=data["transform"], dst_crs=data["crs"],
-                  dst_nodata=NODATA_CLASS, resampling=Resampling.nearest)
-    return output
+        return src.crs, src.transform, src.shape
 
 
-def run_pipeline(before_path=None, after_path=None, bbox=None, reference_path=None) -> dict:
-    """Run everything. With no image paths, it uses the synthetic test pattern.
+def check_prepared(result) -> None:
+    need_keys(result, "before_path after_path crs transform width height bands "
+                      "missing_bands valid_pixels total_pixels warnings")
+    grid = read_grid(result["before_path"])
+    if grid != read_grid(result["after_path"]):
+        raise ValueError("aligned images differ in CRS, transform or size")
+    if not grid[0] or not grid[0].is_projected:
+        raise ValueError("images need a CRS in metres (UTM), or areas will be wrong")
+    if result["bands"] != [band for band in BANDS if band in result["bands"]]:
+        raise ValueError(f"'bands' must follow the order {BANDS}")
+    for key in ("before_path", "after_path"):
+        with rasterio.open(result[key]) as src:
+            if list(src.descriptions) != result["bands"]:
+                raise ValueError(f"band descriptions in {Path(result[key]).name} "
+                                 f"must be {result['bands']}")
+    if result["valid_pixels"] == 0:
+        raise ValueError("no pixel is usable on both dates")
 
-    Preprocessing and detection errors stop the run. If impact or validation
-    fails, the map is still useful, so we continue and add a warning.
+
+def check_changes(result, prepared) -> None:
+    need_keys(result, "change_map_path pixel_counts categories method thresholds "
+                      "uncertain_pixels skipped_categories metadata warnings")
+    if read_grid(result["change_map_path"]) != read_grid(prepared["before_path"]):
+        raise ValueError("the change map does not line up with the images")
+    with rasterio.open(result["change_map_path"]) as src:
+        if src.dtypes[0] != "uint8" or src.nodata != NODATA_CLASS:
+            raise ValueError(f"the change map must be uint8 with nodata {NODATA_CLASS}")
+        codes, amounts = np.unique(src.read(1), return_counts=True)
+    counted = dict(zip(codes.tolist(), amounts.tolist()))
+    unknown = sorted(set(counted) - set(CLASSES))
+    if unknown:
+        raise ValueError(f"the change map has unknown codes {unknown}")
+    if result["pixel_counts"] != {code: counted.get(code, 0) for code in CLASSES}:
+        raise ValueError("'pixel_counts' does not match the change map")
+
+
+def check_analysis(result, changes) -> None:
+    need_keys(result, "pixel_counts area_m2 area_ha percent total_changed_m2 "
+                      "total_changed_ha indicators validation limitations")
+    if result["pixel_counts"] != changes["pixel_counts"]:
+        raise ValueError("'pixel_counts' differs from the change map")
+    for indicator in result["indicators"]:
+        need_keys(indicator, "name value unit explanation")
+    if result["validation"] is not None:
+        need_keys(result["validation"],
+                  "overall_accuracy labels confusion_matrix per_class sample_count")
+
+
+# --- Running ---
+def run_pipeline(before_path, after_path, cropland_path=None, reference_path=None,
+                 run_dir=None, on_progress=lambda message: None) -> dict:
+    """Run all steps and return their results.
+
+    Keys: run_dir, prepared, changes, analysis, placeholders, warnings.
+    If images or detection fail, the run stops with a PipelineError. If the
+    analysis fails, the map is still useful, so 'analysis' is None and a
+    warning explains why.
     """
+    for path in (before_path, after_path):
+        if not Path(path).exists():
+            raise PipelineError(f"Image not found: {path}")
+    if run_dir is None:  # a new folder per run, so results are never overwritten
+        run_dir = PROCESSED_DIR / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    run_dir = Path(run_dir)
+    run_dir.mkdir(parents=True, exist_ok=True)
+
     used, warnings = [], []
 
     def step(name, check, *args):
@@ -109,28 +132,23 @@ def run_pipeline(before_path=None, after_path=None, bbox=None, reference_path=No
             used.append(name)
         return result
 
-    is_demo = before_path is None and after_path is None
-    if is_demo:
-        data = placeholders.demo_data()
-    elif before_path is None or after_path is None:
-        raise PipelineError("Please provide both images.")
-    else:
-        data = step("preprocess_pair", check_data, before_path, after_path, bbox)
+    on_progress("Preparing images")
+    prepared = step("prepare_images", check_prepared, before_path, after_path, run_dir)
+    warnings += prepared["warnings"]
 
-    changes = step("detect_changes", lambda r: check_changes(r, data), data)
+    on_progress("Detecting changes")
+    changes = step("detect_changes", lambda r: check_changes(r, prepared),
+                   prepared["before_path"], prepared["after_path"],
+                   run_dir / "change_map.tif", cropland_path)
+    warnings += changes["warnings"]
 
-    impact = validation = None
+    on_progress("Calculating areas and impact")
+    analysis = None
     try:
-        impact = step("analyze_impact", check_impact, data, changes)
+        analysis = step("analyze_changes", lambda r: check_analysis(r, changes),
+                        changes["change_map_path"], reference_path)
     except PipelineError as error:
         warnings.append(str(error))
 
-    if reference_path is not None:
-        try:
-            reference = read_reference(reference_path, data)
-            validation = step("validate", check_validation, changes["class_map"], reference)
-        except Exception as error:
-            warnings.append(f"Validation skipped: {error}")
-
-    return {"data": data, "changes": changes, "impact": impact, "validation": validation,
-            "is_demo": is_demo, "placeholders": used, "warnings": warnings}
+    return {"run_dir": run_dir, "prepared": prepared, "changes": changes,
+            "analysis": analysis, "placeholders": used, "warnings": warnings}

@@ -32,3 +32,10 @@ Thumbs.db
 /data/processed/*
 /outputs/*
 !.gitkeep
+
+# More private keys and app secrets
+secrets/
+client_secret*.json
+*private-key*.json
+*private_key*.json
+.streamlit/secrets.toml
