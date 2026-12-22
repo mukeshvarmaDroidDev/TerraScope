@@ -1,5 +1,7 @@
 # TerraScope
 
+<img src="static/logo_mark.png" alt="TerraScope logo: binoculars with land in one lens and satellite measurement in the other" width="120">
+
 TerraScope compares two satellite images of the same place from different dates. It shows what changed on the land, measures the area in hectares, and gives simple environmental indicators.
 
 It looks for five changes: vegetation loss, urban expansion, agricultural change, water gain and water loss. It also shows every month since 2019 and an estimate for the next two years, with an honest test of that estimate.

@@ -32,6 +32,11 @@ h1, h2, h3, h4 { font-family: "Schibsted Grotesk", sans-serif; letter-spacing: -
 [data-testid="stBaseButton-primary"]:disabled { background: #1b2229; }
 [data-testid="stBaseButton-primary"]:disabled p { color: #8b97a1 !important; }
 
+/* The logo in the top bar */
+[data-testid="stHeaderLogo"], [data-testid="stSidebarLogo"] { height: 2.4rem !important; max-width: none; }
+[data-testid="stHeaderLogoContainer"], [data-testid="stLogoLink"] { max-width: none; flex: none; }  /* room for the whole logo */
+@media (min-width: 769px) and (max-width: 960px) { .st-key-nav_start { display: none; } }  /* the page links need this space */
+
 /* Open workspace button, fixed inside the top bar */
 .st-key-nav_start { position: fixed; top: 0.65rem; right: 3.6rem; z-index: 999991; width: auto; }
 .st-key-nav_start a { background: #fff; border-radius: 6px; padding: 0.45rem 1rem; }

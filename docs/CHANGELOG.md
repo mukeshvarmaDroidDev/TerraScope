@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 23 December 2026: new logo
+
+- Binoculars: land in one lens, satellite measurement in the other. In the top bar and the browser tab
+
 ## 23 December 2026: sharper pictures
 
 - Sharp photos use the next finer map pieces, so they are crisp on high-resolution screens. Failed pieces are loaded again
