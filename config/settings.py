@@ -27,14 +27,6 @@ CLASS_COLORS = {1: "#d1495b", 2: "#7b3fa0", 3: "#e0a100", 4: "#2a78d6", 5: "#0f8
 APP_TITLE = "TerraScope"
 MAX_DISPLAY_SIZE = 1000  # longest image side drawn on screen, in pixels
 
-# Shown on page 1 of the PDF report. Empty values appear as "To be added".
-PROJECT_INFO = {
-    "Project": APP_TITLE,
-    "Team": "",
-    "College": "",
-    "Team members": "",
-}
-
 # Shown in the app and in the PDF report.
 LIMITATIONS = [
     "Changes smaller than about 10 m cannot be seen reliably.",

@@ -20,7 +20,7 @@ from reportlab.platypus import (BaseDocTemplate, Frame, Image, KeepTogether, Pag
                                 Paragraph, Spacer, Table, TableStyle)
 
 from config.settings import (APP_TITLE, CHANGE_CLASS_IDS, CLASS_COLORS, CLASSES, LIMITATIONS,
-                             NODATA_CLASS, PROJECT_INFO)
+                             NODATA_CLASS)
 from modules.visualization.images import color_overlay, read_class_map, read_rgb_pair
 
 TEST_TEXT = "TEST REPORT - NOT REAL RESULTS"
@@ -157,9 +157,6 @@ def page_summary(result: dict, context: dict) -> list:
                ["Satellite source", context["source"]],
                ["Coordinate system (CRS)", result["prepared"]["crs"]],
                ["Report created", f"{datetime.now():%d %b %Y, %H:%M}"]], [0.3, 0.7], header=False),
-        text("Project information", H1),
-        table([[name, value or "To be added"] for name, value in PROJECT_INFO.items()],
-              [0.3, 0.7], header=False),
     ]
     return parts
 
