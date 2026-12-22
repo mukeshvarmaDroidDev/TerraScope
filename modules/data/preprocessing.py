@@ -93,6 +93,8 @@ def _reproject_raster(
         if src.nodata is not None and not np.isnan(src.nodata):
             raw[raw == float(src.nodata)] = np.nan
         raw[~np.isfinite(raw)] = np.nan
+        if np.issubdtype(np.dtype(src.dtypes[src_idx - 1]), np.integer):
+            raw = raw / 10000.0  # whole numbers store reflectance x 10000
 
         reproject(
             source=raw,
@@ -196,17 +198,20 @@ def prepare_images(
     _write_tif(after_out, after_arr, dst_crs, dst_transform, band_names)
 
     total_pixels = height * width
-    valid_percent = round(float(np.sum(shared_valid) / total_pixels * 100.0), 2)
 
     return {
-        "before_path": str(before_out),
-        "after_path": str(after_out),
-        "crs": dst_crs.to_string(),
-        "transform": tuple(dst_transform)[:6],
-        "width": int(width),
-        "height": int(height),
-        "band_names": band_names,
-        "valid_percent": valid_percent,
+        "before_path": before_out,
+    "after_path": after_out,
+    "crs": dst_crs.to_string(),
+    "transform": list(dst_transform)[:6],
+    "width": int(width),
+    "height": int(height),
+    "bands": list(band_names),
+    "missing_bands": [b for b in TARGET_BAND_ORDER if b not in band_names],
+    "valid_pixels": int(np.sum(shared_valid)),
+    "total_pixels": int(total_pixels),
+    "warnings": [],
+        
     }
 
 

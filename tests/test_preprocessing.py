@@ -50,8 +50,8 @@ def test_prepare_images_aligns_crs_and_dimensions(tmp_path: Path) -> None:
     assert Path(result["before_path"]).exists()
     assert Path(result["after_path"]).exists()
     assert result["crs"] == "EPSG:32644"
-    assert result["band_names"] == ["B02", "B03", "B04", "B08", "B11"]
-    assert 0 < result["valid_percent"] < 100.0
+    assert result["bands"] == ["B02", "B03", "B04", "B08", "B11"]
+    assert 0 < result["valid_pixels"] < result["total_pixels"]
 
 
 def test_prepare_images_missing_file_raises(tmp_path: Path) -> None:
