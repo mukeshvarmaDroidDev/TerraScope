@@ -1,4 +1,4 @@
-"""The results panel beside the map. The workspace calls show_results()."""
+"""The full result below the map. The workspace calls show_results()."""
 import re
 from pathlib import Path
 
@@ -12,26 +12,35 @@ from modules.reporting.report_generator import (create_report, format_area, form
 from modules.visualization import theme
 
 
-@st.cache_data(max_entries=5, show_spinner="Preparing the PDF report")
+@st.cache_data(max_entries=5, show_spinner=False)
 def load_report(run_dir: str, _result: dict, _context: dict) -> bytes:
     """Build the PDF once per run. Streamlit ignores names that start with _ as keys."""
     return create_report(_result, _context)
 
 
+@st.fragment
 def show_results(result: dict, context: dict) -> None:
-    """result: from run_pipeline(). context: what the user selected (see pages/workspace.py)."""
-    st.header(context["area_name"], anchor=False)
+    """result: from run_pipeline(). context: what the user selected (see pages/workspace.py).
+
+    Lazy loading: only the open tab is calculated and drawn. A fragment is a part of
+    the page that runs alone, so a click in here does not draw the map again.
+    """
+    st.header(context["area_name"], anchor="full-result")
     st.caption(f"{context['before_label']}  compared with  {context['after_label']}  \n{context['source']}")
     show_real_or_not(result, context)
-    summary, charts, trust, export = st.tabs(["Summary", "Statistics", "Reliability", "Export"])
-    with summary:
-        show_summary(result)
-    with charts:
-        show_statistics(result, context)
-    with trust:
-        show_validation(result, context)
-        show_details(result, context)
-    with export:
+    summary, charts, trust, export = st.tabs(["Summary", "Statistics", "Reliability", "Export"],
+                                             on_change="rerun", key="result_tabs")
+    if summary.open:
+        with summary:
+            show_summary(result)
+    if charts.open:
+        with charts:
+            show_statistics(result, context)
+    if trust.open:
+        with trust:
+            show_validation(result, context)
+            show_details(result, context)
+    with export:  # cheap to draw: the files are made only when a button is clicked
         show_downloads(result, context)
 
 
@@ -53,9 +62,8 @@ def show_summary(result: dict) -> None:
         st.warning("The areas could not be calculated. The map is still available. "
                    "See Reliability for the reason.")
         return
-    for column, (label, value) in zip(st.columns(2), list_totals(result)[:2]):
+    for column, (label, value) in zip(st.columns(3), list_totals(result)):
         column.metric(label, value)
-    st.metric(*list_totals(result)[2])
 
     rows = ""
     for class_id in CHANGE_CLASS_IDS:
@@ -65,6 +73,7 @@ def show_summary(result: dict) -> None:
         rows += (f'<tr><th scope="row">{theme.color_dot(class_id)}<small>{share}</small></th>'
                  f"<td>{area}</td></tr>")
     st.html(f'<table class="ts-rows">{rows}</table>')
+    st.page_link(theme.FORECAST, label="See every month since 2019 and the forecast", icon=":material/timeline:")
 
 
 def show_statistics(result: dict, context: dict) -> None:
@@ -98,10 +107,29 @@ def show_areas(result: dict, chosen: list[int]) -> None:
     figure.update_layout(
         height=70 + 40 * len(chosen), margin={"l": 0, "r": 45, "t": 8, "b": 0},
         xaxis={"title": "Hectares", "rangemode": "tozero"}, yaxis={"autorange": "reversed"})
-    st.plotly_chart(figure, width="stretch", config={"displayModeBar": False})
+    left, right = st.columns([1, 1.5], gap="large", vertical_alignment="center")
+    with left:
+        show_pie(table, chosen)
+    right.plotly_chart(figure, width="stretch", config={"displayModeBar": False})
     st.dataframe(table, hide_index=True, width="stretch", column_config={
         "Area (ha)": st.column_config.NumberColumn(format="%.1f"),
         "Share of valid area (%)": st.column_config.NumberColumn("Share (%)", format="%.2f")})
+
+
+def show_pie(table: pd.DataFrame, chosen: list[int]) -> None:
+    """How the changed area is divided over the categories."""
+    total = table["Area (ha)"].sum()
+    if total == 0:
+        st.info("No change was found in these categories.")
+        return
+    figure = go.Figure(go.Pie(
+        labels=table["Category"], values=table["Area (ha)"], hole=0.6, sort=False, direction="clockwise",
+        marker={"colors": [CLASS_COLORS[c] for c in chosen], "line": {"color": "#07090c", "width": 3}},
+        texttemplate="%{percent:.0%}", textposition="outside", hovertemplate="%{label}: %{value:,.1f} ha<extra></extra>"))
+    figure.update_layout(
+        height=300, margin={"l": 30, "r": 30, "t": 30, "b": 10}, legend={"orientation": "h", "y": -0.08},
+        annotations=[{"text": f"<b>{total:,.0f} ha</b><br>changed", "showarrow": False, "font": {"size": 18}}])
+    st.plotly_chart(figure, width="stretch", config={"displayModeBar": False}, key="pie")
 
 
 def show_indicators(result: dict, context: dict) -> None:
@@ -123,6 +151,8 @@ def show_validation(result: dict, context: dict) -> None:
     left, right = st.columns(2)
     left.metric("Overall accuracy", f"{validation['overall_accuracy']:.1%}")
     right.metric("Labelled points", validation["sample_count"])
+    st.caption("Labelled by a person who did not see our result. This is the share of the labelled points that we got right. "
+               "Rare categories have more points than their real share, so it is not the accuracy of the whole area.")
     names = [CLASSES[label] for label in validation["labels"]]
     st.markdown('**Per category** ("None" means it could not be calculated)')
     scores = pd.DataFrame([validation["per_class"].get(label, {}) for label in validation["labels"]])
@@ -161,9 +191,9 @@ def show_downloads(result: dict, context: dict) -> None:
         st.warning("No PDF report: the area analysis failed, so a report would be misleading.")
     else:
         area = re.sub(r"[^A-Za-z0-9]+", "_", context["area_name"]).strip("_") or "area"
-        st.download_button("Download report (PDF)", load_report(str(result["run_dir"]), result, context),
+        st.download_button("Download report (PDF)", lambda: load_report(str(result["run_dir"]), result, context),
                            file_name=f"TerraScope_{area}.pdf", mime="application/pdf",
                            type="primary", width="stretch")
     st.download_button("Download change map (GeoTIFF)",
-                       Path(result["changes"]["change_map_path"]).read_bytes(),
+                       lambda: Path(result["changes"]["change_map_path"]).read_bytes(),
                        file_name="terrascope_change_map.tif", mime="image/tiff", width="stretch")

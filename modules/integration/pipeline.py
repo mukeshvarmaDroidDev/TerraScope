@@ -3,6 +3,9 @@
 The function names and return values are defined in docs/INTEGRATION_CONTRACT.md.
 """
 import importlib
+import sys
+import threading
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -23,6 +26,34 @@ TEAM_FUNCTIONS = {
 
 class PipelineError(Exception):
     """A step failed. The message is safe to show to the user."""
+
+
+_pixel_lock = threading.Lock()
+
+
+@contextmanager
+def original_pixel_size(function, image_path):
+    """Large areas arrive with pixels above 10 m. Keep that size in Member 2's step.
+
+    prepare_images uses its setting DEFAULT_RESOLUTION (10 m). For a 50 m image that would
+    create 25 times more pixels without any new detail. So we change the setting for this
+    one call and put the old value back afterwards. The lock makes other visitors wait,
+    so nobody gets the pixel size of someone else's area.
+    """
+    module = sys.modules.get(function.__module__)
+    with rasterio.open(image_path) as src:
+        size = abs(src.transform.a) if src.crs and src.crs.is_projected else 0
+    if not hasattr(module, "DEFAULT_RESOLUTION"):
+        yield
+        return
+    with _pixel_lock:
+        old = module.DEFAULT_RESOLUTION
+        if size > 10.5:
+            module.DEFAULT_RESOLUTION = size
+        try:
+            yield
+        finally:
+            module.DEFAULT_RESOLUTION = old
 
 
 def load_function(name: str):
@@ -136,7 +167,8 @@ def run_pipeline(before_path, after_path, cropland_path=None, reference_path=Non
     def step(name, check, *args):
         function, is_placeholder = load_function(name)
         try:
-            result = function(*args)
+            with original_pixel_size(function, args[0]):
+                result = function(*args)
             check(result)
         except Exception as error:
             raise PipelineError(f"{name} ({TEAM_FUNCTIONS[name][1]}) failed: {error}") from error

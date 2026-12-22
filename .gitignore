@@ -39,3 +39,6 @@ client_secret*.json
 *private-key*.json
 *private_key*.json
 .streamlit/secrets.toml
+
+# Pictures made by the app
+/static/generated/

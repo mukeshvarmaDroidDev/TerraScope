@@ -12,7 +12,7 @@ from rasterio.warp import transform_bounds
 from streamlit.testing.v1 import AppTest
 
 from make_test_data import make_test_data
-from modules.integration import imagery, pipeline, placeholders
+from modules.integration import imagery, open_archive, pipeline, placeholders
 from modules.integration.imagery import ImageryError
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -28,6 +28,7 @@ def box(west, south, east, north):
 def fresh(monkeypatch):
     imagery.search_places.cache_clear()
     monkeypatch.setattr(imagery.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(open_archive, "farmland", lambda bbox, path: (_ for _ in ()).throw(ValueError("offline")))
 
 
 @pytest.fixture
@@ -96,7 +97,7 @@ def test_area_is_measured_on_the_round_earth():
     assert imagery.area_problem(details) is None
 
 
-@pytest.mark.parametrize("east, message", [(83.5, "too large"), (83.201, "too small")])
+@pytest.mark.parametrize("east, message", [(83.2005, "too small")])
 def test_area_limits(east, message):
     assert message in imagery.area_problem(imagery.area_details(box(83.2, 17.6, east, 17.65)))
 
@@ -149,8 +150,9 @@ def test_drawn_area_goes_all_the_way_to_a_result(fake_earth_engine, practice_box
     monkeypatch.setattr(pipeline, "load_function", lambda name: (getattr(placeholders, name), True))
     app = AppTest.from_file(APP, default_timeout=60)
     app.session_state["aoi"] = practice_box
+    app.session_state["service"] = imagery.EARTH_ENGINE
     app.run()
-    assert any(" ha, " in caption.value for caption in app.caption)
+    assert any(" ha</b>" in item.proto.body for item in app.get("html"))
     next(button for button in app.button if button.label == "Run analysis").click().run()
     assert not app.exception and not [e for e in app.error if "not real" not in e.value]
     assert app.header[0].value == "My study area"
@@ -164,9 +166,120 @@ def test_failed_download_shows_the_reason(practice_box, monkeypatch):
         raise ValueError("No Sentinel-2 scenes found")
     module.download_sentinel2_pair = download_sentinel2_pair
     monkeypatch.setitem(sys.modules, "modules.data.gee_acquisition", module)
+
+    def offline(*args, **options):
+        raise ImageryError("archive offline")
+    monkeypatch.setattr(imagery, "fetch_json", offline)
     app = AppTest.from_file(APP, default_timeout=60)
     app.session_state["aoi"] = practice_box
+    app.session_state["service"] = imagery.EARTH_ENGINE
     app.run()
     next(button for button in app.button if button.label == "Run analysis").click().run()
     assert not app.exception
-    assert any("No Sentinel-2 scenes found" in error.value for error in app.error)
+    assert any("No Sentinel-2 scenes found" in caption.value for caption in app.caption)  # Earth Engine's reason
+    assert any("archive offline" in error.value for error in app.error)                    # the second source failed too
+
+
+def test_large_areas_get_larger_pixels_so_the_download_fits():
+    small, large = (imagery.area_details(box(83.2, 17.6, 83.2 + side, 17.6 + side)) for side in (0.08, 1.0))
+    assert imagery.pixel_size(small) == 10
+    assert imagery.area_problem(large) is None
+    size = imagery.pixel_size(large)
+    assert size > 10
+    pixels = large["width_km"] * large["height_km"] * 1e6 / size ** 2
+    assert pixels * 5 * 4 < 32 * 1024 * 1024
+
+
+def test_second_run_of_the_same_area_uses_the_saved_images(fake_earth_engine, practice_box, tmp_path):
+    from datetime import date
+    periods = (date(2019, 1, 1), date(2019, 2, 28)), (date(2024, 1, 1), date(2024, 2, 28))
+    first = imagery.download_pair(practice_box, *periods, tmp_path)
+    second = imagery.download_pair(practice_box, *periods, tmp_path)
+    assert (first["saved"], second["saved"]) == (False, True)
+    assert first["before_path"] == second["before_path"] and len(fake_earth_engine) == 1
+
+
+def test_website_login_never_shows_the_key(monkeypatch):
+    monkeypatch.setenv("GEE_SERVICE_ACCOUNT", '{"client_email": "a@b.c", "private_key": "SECRET"}')
+    with pytest.raises(imagery.ImageryError) as error:
+        imagery.sign_in_server(types.SimpleNamespace())
+    assert "SECRET" not in str(error.value)
+
+
+# ---------------------------------------------------------------- open archive
+@pytest.fixture
+def archive(tmp_path):
+    """Three small images like those of the archive. Known values, one with a cloud, one bright."""
+    grid = {"crs": "EPSG:32644", "transform": rasterio.Affine(10, 0, 700_000, 0, -10, 1_960_000), "width": 60, "height": 50}
+
+    def scene(day, value, cloud=0, offset=0.0):
+        folder, files = tmp_path / day, {}
+        folder.mkdir()
+        for number, name in enumerate([*open_archive.BAND_FILES.values(), "scl", "visual"]):
+            data = np.full((50, 60), value + 100 * number, "uint16")
+            if name == "scl":
+                data[:] = 4
+                data[:20, :20] = 9 if cloud else 4
+            files[name] = str(folder / f"{name}.tif")
+            count = 3 if name == "visual" else 1
+            with rasterio.open(files[name], "w", driver="GTiff", count=count, dtype="uint8" if count == 3 else "uint16",
+                               nodata=0, **grid) as dst:
+                dst.write(np.repeat(np.full((1, 50, 60), 90, "uint8"), 3, 0) if count == 3 else data[None])
+        return {"id": day, "date": day, "cloud": cloud, "files": files, "offset": offset}
+    west, south, east, north = transform_bounds("EPSG:32644", "EPSG:4326", 700_100, 1_959_600, 700_500, 1_959_950)
+    return scene, (west, south, east, north)
+
+
+def test_archive_image_is_the_median_without_clouds(archive, tmp_path):
+    scene, bbox = archive
+    scenes = [scene("2019-01-05", 1000), scene("2019-01-15", 9000, cloud=30), scene("2019-01-25", 2000, offset=-0.1)]
+    folder = tmp_path / "out"
+    folder.mkdir()
+    details = open_archive.download_pair(bbox, scenes, scenes[:1], folder, "EPSG:32644", 10)
+    with rasterio.open(details["before_file"]) as src:
+        assert list(src.descriptions) == ["B02", "B03", "B04", "B08", "B11"] and src.res == (10, 10)
+        assert src.transform.c % 10 == 0  # same pixel edges as the original
+        blue = src.read(1)
+    assert blue[2, 2] == pytest.approx(0.10)    # cloud hidden: median of 0.10 and 0.20 - 0.10
+    assert blue[-5, -5] == pytest.approx(0.10)  # median of 0.10, 0.90 and 0.10
+    assert len(details["before_images"]) == 3
+
+
+def test_archive_without_a_clear_image_stops_with_a_reason(archive, tmp_path):
+    scene, bbox = archive
+    with pytest.raises(ValueError, match="longer period"):
+        open_archive.download_pair(bbox, [], [scene("2019-01-05", 1000)], tmp_path, "EPSG:32644", 10)
+
+
+def test_preview_shows_only_the_selected_area(archive):
+    scene, bbox = archive
+    found = open_archive.previews([scene("2019-01-05", 1000, cloud=30)], bbox)[0]
+    height, width, bands = found["picture"].shape
+    assert bands == 3 and max(height, width) == 220
+    assert width / height == pytest.approx(400 / 350, abs=0.05)  # the shape of the area, not of the whole image
+    assert 50 < found["clear"] < 95
+
+
+@pytest.mark.parametrize("baseline, applied, offset", [("02.11", None, 0), ("05.00", True, 0), ("05.00", False, -0.1)])
+def test_offset_of_newer_images_is_corrected(monkeypatch, baseline, applied, offset):
+    item = {"id": "x", "properties": {"datetime": "2024-01-05T05:00:00Z", "eo:cloud_cover": 3, "s2:processing_baseline": baseline,
+                                      "earthsearch:boa_offset_applied": applied}, "assets": {"blue": {"href": "b"}, "other": {"href": "o"}}}
+    monkeypatch.setattr(imagery, "fetch_json", lambda *a, **k: {"features": [item]})
+    scene = imagery.search_scenes((83, 17, 83.1, 17.1), *PERIODS[1], 50)[0]
+    assert scene["offset"] == offset and scene["files"] == {"blue": "b"}
+
+
+def test_the_app_picks_earth_engine_only_when_it_is_signed_in(fake_earth_engine, monkeypatch):
+    monkeypatch.delenv("GEE_PROJECT", raising=False)
+    monkeypatch.delenv("GEE_SERVICE_ACCOUNT", raising=False)
+    assert imagery.best_service() == imagery.OPEN_ARCHIVE
+    monkeypatch.setenv("GEE_PROJECT", "test")
+    assert imagery.best_service() == imagery.EARTH_ENGINE
+
+
+def test_two_visitors_with_the_same_area_download_only_once(fake_earth_engine, practice_box, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(4) as pool:
+        jobs = [pool.submit(imagery.download_pair, practice_box, *PERIODS, tmp_path) for _ in range(4)]
+        results = [job.result() for job in jobs]
+    assert len(fake_earth_engine) == 1 and sum(not result["saved"] for result in results) == 1

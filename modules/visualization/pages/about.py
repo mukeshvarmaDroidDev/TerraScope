@@ -1,4 +1,4 @@
-"""About page. Phase 4 will add the problem, the users and the capabilities."""
+"""About page: the problem, the users, what the app can do, and the state of the project."""
 import streamlit as st
 
 from config.settings import APP_TITLE
@@ -7,6 +7,33 @@ from modules.integration.pipeline import TEAM_FUNCTIONS, PipelineError, load_fun
 st.title("About", anchor=False)
 st.markdown(f"{APP_TITLE} analyses satellite imagery from different dates to identify land "
             "transformations, calculate affected areas and provide environmental insights.")
+
+st.header("The problem", anchor=False)
+st.markdown("Hills are cleared, lakes shrink and cities grow. Free satellite images show it, but they need special "
+            "software and knowledge. Many people who must decide or report about land have only pictures, not numbers.")
+
+st.header("Who it is for", anchor=False)
+st.markdown("""
+- **Local government and planners:** how much land changed, and where?
+- **Environment groups and journalists:** a measured area and a report instead of a feeling
+- **Students and teachers:** see how satellite measurement works
+""")
+
+st.header("What it can do", anchor=False)
+st.markdown("""
+- Compare any area in the world between two dates since 2017
+- Measure five kinds of change in hectares
+- Show sharp photos of the area from different years
+- Show every month since 2019 and an estimate for the next two years
+- Make a PDF report and a map file for other programs
+""")
+
+st.header("What we promise", anchor=False)
+st.markdown("""
+- Practice data is always marked. It is never shown as a real result.
+- If something is unknown, we say so. We do not fill it in.
+- Accuracy is shown only when a person has checked real points.
+""")
 
 st.header("Project status", anchor=False)
 st.markdown("Which team modules are connected. Placeholders let the app run, but their output is not real.")

@@ -7,8 +7,16 @@ from pathlib import Path
 from config.settings import PROCESSED_DIR, PROJECT_ROOT, RAW_DIR
 
 # The four ways to choose images in the workspace
-DRAW, PREPARED = "Draw an area", "Prepared study area"
+DRAW, PREPARED = "Draw an area", "Prepared area"
 UPLOAD, PRACTICE = "Upload images", "Practice data"
+
+# A monthly history measured with Earth Engine and saved, so the Forecast page works at once.
+# It is real data. The file is made with: python tools/save_history.py
+SAMPLE_HISTORY = {
+    "name": "Rushikonda, Visakhapatnam", "path": PROJECT_ROOT / "data" / "samples" / "rushikonda_monthly.csv",
+    "geometry": {"type": "Polygon", "coordinates": [[[83.3573, 17.7801], [83.3878, 17.7801], [83.3878, 17.8050],
+                                                     [83.3573, 17.8050], [83.3573, 17.7801]]]},
+}
 
 PERIOD_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$")
 

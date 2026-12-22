@@ -75,3 +75,22 @@ def test_reference_points_give_known_accuracy(data):
         predicted = [int(value[0]) for value in src.sample(zip(xs, ys))]
     labels = [int(p["category_code"]) for p in points]
     assert np.mean(np.array(predicted) == labels) == pytest.approx(0.95)
+
+
+def test_large_pixels_stay_large_and_the_setting_is_put_back(tmp_path):
+    """A 40 m image must not become a 10 m image: that would invent detail."""
+    from modules.data import preprocessing
+    source = make_test_data()
+    paths = []
+    for name in ("before_aligned.tif", "after_aligned.tif"):
+        with rasterio.open(source / name) as src:
+            profile, data, names = src.profile, src.read(), src.descriptions
+        profile.update(transform=rasterio.Affine(40, 0, profile["transform"].c, 0, -40, profile["transform"].f))
+        paths.append(tmp_path / name)
+        with rasterio.open(paths[-1], "w", **profile) as dst:
+            dst.write(data)
+            dst.descriptions = names
+    result = pipeline.run_pipeline(*paths, run_dir=tmp_path / "run")
+    with rasterio.open(result["changes"]["change_map_path"]) as src:
+        assert src.res == (40, 40)
+    assert preprocessing.DEFAULT_RESOLUTION == 10

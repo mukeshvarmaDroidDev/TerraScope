@@ -1,6 +1,6 @@
 # Integration Contract: TerraScope
 
-**Version:** 1.4 (changes since 1.3 are waiting for team approval, see section 12)
+**Version:** 1.5 (changes since 1.3 are waiting for team approval, see section 12)
 
 This file is the single source of truth for how the modules communicate.
 If code and this file disagree, fix the code or agree on a new version of this file.
@@ -325,6 +325,7 @@ def detect_changes(before_path, after_path, output_path, cropland_path=None) -> 
 | 1.2 | Split water into Water gain (4) and Water loss (5). Renamed codes 0, 2 and 255. Removed `water_gain_pixels` and `water_loss_pixels`, which are no longer needed |
 | 1.3 | Added Earth Engine acquisition, date-range file names and image metadata. Image limit is now 1500 x 1500. The 2022 offset is no longer corrected by us. Sections 5.2, 5.3 and 6 now match section 11. Renamed the app to TerraScope |
 | 1.4 | Added live download from the map workspace, section 13 |
+| 1.5 | Added the monthly history and the forecast, section 14. Small patches are removed in change detection |
 
 ## 13. Live download from the workspace (v1.4)
 
@@ -337,6 +338,38 @@ def download_sentinel2_pair(bbox, before_dates, after_dates, output_dir="data/ra
 
 - `bbox` is `(min_lon, min_lat, max_lon, max_lat)`. Each dates value is `(start, end)` as `YYYY-MM-DD`. The end day is not included, so Member 1 passes one day more.
 - The result must contain `before_file` and `after_file`: paths of two GeoTIFFs with named bands and reflectance from 0 to 1. All other keys are shown to the user as image details.
-- Member 1 (`modules/integration/imagery.py`) chooses the UTM zone, limits the area to 9 x 9 km, and sets every pixel outside the drawn shape to nodata. After that, the normal pipeline runs unchanged.
+- Member 1 (`modules/integration/imagery.py`) chooses the UTM zone, chooses `scale` (10 m, or larger pixels for areas above about 12 km, so the download stays below 32 MB), and sets every pixel outside the drawn shape to nodata. After that, the normal pipeline runs unchanged.
 - The app works without this module. It then shows that live download is pending.
 - The Google project comes from `GEE_PROJECT`. No credentials in code, logs or Git.
+
+## 14. Monthly history and forecast (v1.5)
+
+If this section conflicts with an earlier one, this section wins. The Team Lead wrote these parts for the whole team. The other members should read them before the presentation.
+
+```python
+# modules/data/time_series.py            needs an Earth Engine login
+def get_monthly_series(geometry, start_year=2019, end_year=None, project_id=None, on_progress=...) -> list[dict]
+
+# modules/prediction/forecast.py         needs only NumPy
+def predict(series, name, months_ahead=24) -> dict
+
+# modules/prediction/evaluate.py
+def check_forecast(series, name, predict, hide_months=24) -> dict
+```
+
+**One row of the series**, oldest first, one row per complete month:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `month` | `str` | For example `"2019-01"` |
+| `vegetation_ha`, `water_ha`, `built_bare_ha` | `float` or `None` | Hectares. `None` if less than 60% of the area was clear |
+| `clear_percent` | `float` | Share of the area without cloud |
+| `rain_mm` | `float` or `None` | Rain of the month |
+
+**`predict` returns** `forecast` (rows with `month`, `value`, `low`, `high`), `trend_per_year`, `method`, `warnings`. It raises `ValueError` if there are fewer than 36 usable months.
+
+**`check_forecast` returns** `average_error_ha`, `average_error_percent`, `simple_error_ha`, `better_than_simple`, `inside_range_percent`, `months_tested`, `compared`, `warnings`. It raises `ValueError` if fewer than 6 months can be compared.
+
+- An unknown value is always `None`. It is never filled in or guessed.
+- The page always shows: "Estimate based on past trends. Not a certain prediction."
+- Change detection gives patches below 5 pixels the category around them, before counting. New key in `thresholds`: `min_patch_pixels`.

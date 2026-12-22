@@ -1,0 +1,34 @@
+# Changelog
+
+Newest first.
+
+## 23 December 2026: forecast, faster loading, documentation
+
+**New**
+- Forecast page: every month since 2019, two-year estimate, likely range, and a test on hidden months
+- `modules/data/time_series.py`, `modules/prediction/forecast.py`, `modules/prediction/evaluate.py`
+- `data/samples/rushikonda_monthly.csv`: 95 months of real measurements. September 2023 is empty because of clouds
+- `tools/label_points.py`: a page to label points and measure the real accuracy
+- `tools/save_history.py`: measures the saved example again
+- Documentation: methods, architecture, user guide, deployment, judge questions, this file
+- Complete Methodology and About pages
+
+**Changed**
+- Timeline pictures are larger and stand out more
+- Lazy loading for tabs, PDF, index pictures, timeline and small pictures. See [ARCHITECTURE.md](ARCHITECTURE.md)
+- `modules/detection/change_detection.py` (Member 3): patches below 5 pixels are removed. **Old results change.** Rushikonda, January-February 2019 to 2026: vegetation loss 365.3 to 336.4 ha, urban expansion 44.0 to 20.3 ha, total change 7.64% to 6.64%
+
+## 22 and 23 December 2026: new workspace
+
+- Full-screen map, opening flight to India, freehand drawing, place search
+- Area popup with compare line and timeline of sharp photos with real dates
+- Images without a login (open archive), automatic farmland map
+- Safe use by several visitors at the same time
+
+## 22 December 2026: first complete version
+
+- Project structure and integration contract
+- Pipeline, dashboard, PDF report, input checks (Member 1)
+- Earth Engine download and alignment (Member 2)
+- Change detection (Member 3)
+- Areas, indicators and validation (Member 4)
