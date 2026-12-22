@@ -337,6 +337,6 @@ def download_sentinel2_pair(bbox, before_dates, after_dates, output_dir="data/ra
 
 - `bbox` is `(min_lon, min_lat, max_lon, max_lat)`. Each dates value is `(start, end)` as `YYYY-MM-DD`. The end day is not included, so Member 1 passes one day more.
 - The result must contain `before_file` and `after_file`: paths of two GeoTIFFs with named bands and reflectance from 0 to 1. All other keys are shown to the user as image details.
-- Member 1 (`modules/integration/imagery.py`) chooses the UTM zone, limits the area to 12 x 12 km, and sets every pixel outside the drawn shape to nodata. After that, the normal pipeline runs unchanged.
+- Member 1 (`modules/integration/imagery.py`) chooses the UTM zone, limits the area to 9 x 9 km, and sets every pixel outside the drawn shape to nodata. After that, the normal pipeline runs unchanged.
 - The app works without this module. It then shows that live download is pending.
 - The Google project comes from `GEE_PROJECT`. No credentials in code, logs or Git.

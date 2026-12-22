@@ -37,7 +37,7 @@ export default async function ({ data, parentElement, setStateValue }) {
 async function build(root) {
   await Promise.all(["leaflet.css", "leaflet-geoman.css"].map(name =>
     loadOnce("link", { rel: "stylesheet", href: "app/static/" + name })));
-  await loadOnce("script", { src: "app/static/leaflet.js" });
+  await Promise.all(["leaflet.js", "globe.js"].map(name => loadOnce("script", { src: "app/static/" + name })));
   await loadOnce("script", { src: "app/static/leaflet-geoman.min.js" });
 
   const find = selector => root.querySelector(selector);
@@ -45,6 +45,7 @@ async function build(root) {
   L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   root.map = map;
+  const land = flyToIndia(root, map);           // the opening flight; land() ends it early
   new ResizeObserver(() => map.invalidateSize({ animate: false })).observe(root);
   ["before", "after", "change"].forEach((name, i) => { map.createPane(name).style.zIndex = 410 + i * 10; });
   map.getPane("change").style.pointerEvents = "none";
@@ -203,11 +204,41 @@ async function build(root) {
       panel(data.result);
     }
     find(".tsm-demo").hidden = !data.demo; find(".tsm-demo").textContent = data.demo || "";
-    if (data.focus && data.focus.id !== focusId) { focusId = data.focus.id; 
+    if (data.focus && data.focus.id !== focusId) {
+      focusId = data.focus.id; land();
       // leave room for the toolbar on the left and the layer panel on the right
       const wide = root.clientWidth > 700;
       map.fitBounds(data.focus.bounds, { paddingTopLeft: [wide ? 60 : 20, 20], paddingBottomRight: [wide ? 255 : 20, 50], maxZoom: 16 });
     }
     refreshTools();
   };
+}
+
+/* Start with the whole Earth, fly to India, then fade into the real map.
+   Skipped when the user already has a place, an area or a result to look at. */
+function flyToIndia(root, map) {
+  const canvas = root.querySelector(".tsm-globe"), { focus, aoi, result } = root.data;
+  if (focus || aoi || result) return () => {};
+  let globe = null, landed = false;
+  const land = () => {
+    if (landed) return;
+    landed = true; clearTimeout(limit);
+    globe?.finish();
+    root.classList.remove("flying"); canvas.classList.add("away");
+    setTimeout(() => { globe?.stop(); canvas.hidden = true; }, 1000);
+  };
+  const limit = setTimeout(land, 12000);        // never keep the user waiting if something fails
+  root.classList.add("flying"); canvas.hidden = false;
+  canvas.onclick = land;
+  canvas.onwheel = land;
+  globe = showGlobe(canvas, {
+    image: "app/static/earth.webp", seconds: 5,
+    from: (width, height) => ({ lon: -30, lat: 10, radius: Math.min(width, height) * 0.4, x: 0, y: 0, flat: 0 }),
+    to: () => {                                 // exactly what the Leaflet map shows, so the change is smooth
+      const { lat, lng } = map.getCenter(), pixels = 256 * 2 ** map.getZoom() / (2 * Math.PI);
+      return { lon: lng, lat, radius: pixels / Math.cos(lat * Math.PI / 180), x: 0, y: 0, flat: 1 };
+    },
+    onDone: () => setTimeout(land),
+  });
+  return land;
 }

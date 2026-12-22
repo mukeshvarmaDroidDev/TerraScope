@@ -179,3 +179,11 @@ def test_the_app_opens_in_the_workspace():
     assert not app.exception
     assert next(radio for radio in app.radio if radio.label == "Images").value == "Draw an area"
     assert run_button(app).disabled  # nothing is selected yet
+
+
+def test_a_place_on_the_explore_page_opens_the_map_there():
+    app = open_page("explore")
+    app.button(key="open_place_0").click().run()
+    assert not app.exception
+    assert app.session_state["focus"]["id"] == "place Visakhapatnam"
+    assert next(radio for radio in app.radio if radio.label == "Images").value == "Draw an area"

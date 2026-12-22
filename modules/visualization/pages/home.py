@@ -1,4 +1,5 @@
 """Homepage. It works even when no team module is connected."""
+from base64 import b64encode
 from pathlib import Path
 
 import numpy as np
@@ -11,14 +12,12 @@ from modules.reporting.report_generator import format_area, format_indicator
 from modules.visualization import images, theme
 
 CAPABILITIES = [
-    ("compare", "Satellite image comparison", "Compare imagery from two different dates."),
-    ("layers", "Land transformation detection",
-     "Identify changes in vegetation, urban areas, agriculture and water bodies."),
-    ("map", "Geographic visualisation", "Explore detected changes on interactive maps."),
-    ("square_foot", "Area analysis", "Calculate affected areas in hectares and percentages."),
-    ("eco", "Environmental insights",
-     "Understand vegetation loss, urban expansion and water changes through measurable indicators."),
-    ("description", "Downloadable reports", "Get a structured PDF report with your analysis results."),
+    ("Draw any area", "Search for a place and draw a rectangle or polygon on the satellite map."),
+    ("Slide between dates", "Move a line across the map to see the land before and after."),
+    ("Measure the change", "Read the affected area in hectares and as a share of the land."),
+    ("Understand it", "See vegetation loss, urban growth and water change as simple indicators."),
+    ("Know its limits", "Every result says what is uncertain and whether it was checked."),
+    ("Share it", "Download a PDF report and the change map."),
 ]
 CATEGORY_TEXT = {
     0: "The land looks the same on both dates.",
@@ -34,55 +33,90 @@ STEPS = [
     ("Detect", "Each pixel is compared and given one change category."),
     ("Measure", "Affected areas are calculated and turned into insights."),
 ]
-REASONS = [
-    "Makes satellite analysis easier to understand",
-    "Turns satellite data into clear, readable results",
-    "Combines maps and numbers in one place",
-    "Provides reports you can download and share",
-    "Shows its limitations and whether results were validated",
+
+
+FACTS = [
+    ("Satellite", "Sentinel-2, free for everyone"),
+    ("Detail", "One pixel is 10 x 10 metres"),
+    ("Categories", "Five kinds of change"),
+    ("Result", "Map, hectares and a PDF report"),
 ]
+# For the small pixel pictures: colours of the land before and after.
+LAND = {0: ("#4f7a3a", "#4f7a3a"), 1: ("#2f6b34", "#b08a5b"), 2: ("#7d9455", "#9aa0a6"),
+        3: ("#a8a045", "#6f8f3f"), 4: ("#a58d62", "#235f94"), 5: ("#235f94", "#b59d74")}
 
 
 def show_hero() -> None:
     with st.container(key="hero"):
-        left, right = st.columns([1.05, 1], gap="medium", vertical_alignment="center")
-        with left, st.container(key="hero_text"):
-            st.title("See How Our Land Is Changing.", anchor=False)
-            st.markdown("Turn satellite imagery into meaningful insights. Detect land transformations, "
-                        "measure affected areas, and understand environmental changes across different "
-                        "time periods.")
-            with st.container(horizontal=True, gap="small"):
-                with st.container(key="hero_start", width="content"):
-                    st.page_link(theme.WORKSPACE, label="Start Exploring")
-                with st.container(key="hero_how", width="content"):
-                    st.page_link(theme.METHODOLOGY, label="Explore How It Works")
-        with right:
+        with st.container(key="hero_earth"):
             earth = Path(__file__).resolve().parent.parent / "earth.html"
-            st.iframe(earth.read_text(encoding="utf-8"), height=480)
+            st.iframe(earth.read_text(encoding="utf-8"), height=600)
+        with st.container(key="hero_text"):
+            st.title("See How Our Land Is Changing.", anchor=False)
+            st.markdown("Pick any place on Earth and two dates. TerraScope compares the satellite "
+                        "images and shows what changed, where, and how much.")
+            with st.container(key="hero_start", width="content"):
+                st.page_link(theme.WORKSPACE, label="Start Exploring")
+            links = [(theme.WORKSPACE, "Workspace", "Draw an area and run an analysis"),
+                     (theme.EXPLORE, "Explore", "Places to start with"),
+                     (theme.METHODOLOGY, "How it works", "From two images to one answer")]
+            for number, (column, (page, label, text)) in enumerate(zip(st.columns(3, gap="medium"), links)):
+                with column, st.container(key=f"hero_link_{number}"):
+                    st.html(f"<small>{text}</small>")
+                    with st.container(key=f"go_{number}"):
+                        st.page_link(page, label=label, icon=":material/arrow_forward:")
 
 
-def show_capabilities() -> None:
-    theme.section(f"What {APP_TITLE} gives you",
-                  "Everything you need to go from two satellite images to a clear answer.")
-    st.html('<div class="ts-grid">' + "".join(
-        f'<div class="ts-item">{theme.icon(icon)}<h3>{title}</h3><p>{text}</p></div>'
-        for icon, title, text in CAPABILITIES) + "</div>")
+def show_introduction() -> None:
+    with st.container(key="band_light_intro"):
+        facts = "".join(f"<div><dt>{name}</dt><dd>{text}</dd></div>" for name, text in FACTS)
+        st.html('<div class="ts-lead"><div><h2>Two images. One clear answer.</h2><p>Forests are cleared, '
+                "cities grow and lakes shrink. Satellites photograph all of it every few days, but the images "
+                f"are hard to read. {APP_TITLE} turns them into a map and numbers that anyone can "
+                f'understand.</p></div><dl class="ts-facts">{facts}</dl></div>')
+        st.html('<div class="ts-grid">' + "".join(
+            f'<div class="ts-item"><h3>{title}</h3><p>{text}</p></div>'
+            for title, text in CAPABILITIES) + "</div>")
+
+
+def pixel_picture(class_id: int) -> str:
+    """A small drawing of 16 x 9 pixels, where a patch in the middle changes. Not real data."""
+    random = np.random.default_rng(class_id)
+    rows, columns = np.mgrid[0:9, 0:16]
+    patch = ((columns - 8) / 5.6) ** 2 + ((rows - 4) / 3.4) ** 2 + random.normal(0, 0.16, rows.shape) < 1
+    shade = random.uniform(0, 0.24, rows.shape)
+
+    def squares(color, where):
+        return "".join(f'<path d="M{x} {y}h1.03v1.03h-1.03z" fill="{color}"/>'
+                       f'<path d="M{x} {y}h1.03v1.03h-1.03z" fill-opacity="{shade[y, x]:.2f}"/>'
+                       for y, x in zip(rows[where], columns[where]))
+
+    before, after = LAND[class_id]
+    base = squares(before if class_id != 5 else "#7d9455", ~patch) + squares(before, patch)
+
+    def picture(shapes, name):
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9">{shapes}</svg>'
+        return f'<img class="{name}" alt="" src="data:image/svg+xml;base64,{b64encode(svg.encode()).decode()}">'
+
+    return "<div>" + picture(base, "before") + (picture(squares(after, patch), "after") if class_id else "") + "</div>"
 
 
 def show_categories() -> None:
-    theme.section("What it can detect", "Every pixel is given exactly one of these six categories.")
-    st.html('<div class="ts-classes">' + "".join(
-        f'<div class="ts-class"><i style="background:{theme.class_color(class_id)}"></i>'
-        f"<b>{CLASSES[class_id]}</b><p>{text}</p></div>" for class_id, text in CATEGORY_TEXT.items())
-        + f'</div><p class="ts-note">{theme.color_dot(NODATA_CLASS)}: pixels hidden by cloud or missing '
-        "from an image. They are left out of all area calculations.</p>")
+    with st.container(key="band_dark_categories"):
+        theme.section("Every pixel tells what happened", "TerraScope gives each pixel exactly one of these categories.")
+        st.html('<div class="ts-classes">' + "".join(
+            f'<div class="ts-class">{pixel_picture(class_id)}<b>{theme.color_dot(class_id)}</b>'
+            f"<p>{text}</p></div>" for class_id, text in CATEGORY_TEXT.items()) + "</div>")
+        st.html(f'<p class="ts-note">{theme.color_dot(NODATA_CLASS)}: pixels hidden by cloud or missing from an '
+                "image. They are left out of all area calculations. The pictures above are drawings.</p>")
 
 
 def show_steps() -> None:
-    theme.section("How it works")
-    st.html('<ol class="ts-steps">' + "".join(
-        f'<li class="ts-step"><span>{number}</span><h3>{title}</h3><p>{text}</p></li>'
-        for number, (title, text) in enumerate(STEPS, 1)) + "</ol>")
+    with st.container(key="band_light_steps"):
+        theme.section("How it works")
+        st.html('<ol class="ts-steps">' + "".join(
+            f'<li class="ts-step"><span>{number}</span><h3>{title}</h3><p>{text}</p></li>'
+            for number, (title, text) in enumerate(STEPS, 1)) + "</ol>")
 
 
 @st.cache_data(show_spinner="Preparing the demo")
@@ -108,8 +142,8 @@ def load_demo() -> dict:
 
 
 def show_preview() -> None:
-    theme.section("What you receive", "An example of the results for one area.")
-    with st.container(key="preview"):
+    with st.container(key="band_dark_preview"):
+        theme.section("What you receive", "An example of the results for one area.")
         st.html(f'<div class="ts-demo">{theme.DEMO_LABEL}<small>These images are a drawn test pattern, '
                 "and the map shows its known answer. They are not satellite images or detection "
                 "results.</small></div>")
@@ -137,23 +171,17 @@ def show_preview() -> None:
             st.switch_page(theme.WORKSPACE)
 
 
-def show_reasons() -> None:
-    st.html(f'<div class="ts-why"><h2>Why {APP_TITLE}?</h2><ul>' + "".join(
-        f"<li>{theme.icon('check')}<span>{reason}</span></li>" for reason in REASONS) + "</ul></div>")
-
-
 def show_call_to_action() -> None:
-    with st.container(key="cta"):
+    with st.container(key="band_dark_end"):
         st.header("Ready to Explore What's Changing?", anchor=False)
-        st.markdown("Bring two satellite images of the same place, or start with the demo.")
         with st.container(key="cta_start", width="content"):
             st.page_link(theme.WORKSPACE, label="Start Your Analysis")
 
 
+theme.use_full_width()
 show_hero()
-show_capabilities()
+show_introduction()
 show_categories()
 show_steps()
 show_preview()
-show_reasons()
 show_call_to_action()

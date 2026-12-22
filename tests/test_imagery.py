@@ -89,10 +89,10 @@ def test_no_internet_gives_a_clear_message(monkeypatch):
 
 # ---------------------------------------------------------------- the area
 def test_area_is_measured_on_the_round_earth():
-    details = imagery.area_details(box(83.2, 17.6, 83.3, 17.7))
-    assert details["width_km"] == pytest.approx(10.61, abs=0.02)
-    assert details["height_km"] == pytest.approx(11.07, abs=0.02)
-    assert details["area_ha"] == pytest.approx(11_744, abs=5)
+    details = imagery.area_details(box(83.2, 17.6, 83.28, 17.68))
+    assert details["width_km"] == pytest.approx(8.49, abs=0.02)
+    assert details["height_km"] == pytest.approx(8.85, abs=0.02)
+    assert details["area_ha"] == pytest.approx(7_516, abs=6)
     assert imagery.area_problem(details) is None
 
 

@@ -92,7 +92,7 @@ def show_areas(result: dict, chosen: list[int]) -> None:
     })
     figure = go.Figure(go.Bar(
         x=table["Area (ha)"], y=table["Category"], orientation="h",
-        marker_color=[CLASS_COLORS[c] for c in chosen], width=0.6,
+        marker={"color": [CLASS_COLORS[c] for c in chosen], "line": {"color": "#aab4bd", "width": 1}}, width=0.6,
         text=[f"{area:,.1f}" for area in table["Area (ha)"]], textposition="outside",
         cliponaxis=False, hovertemplate="%{y}: %{x:,.1f} ha<extra></extra>"))
     figure.update_layout(

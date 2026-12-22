@@ -1,7 +1,8 @@
 """Puts the interactive map (workspace_map.js) on a page.
 
-It uses Leaflet for the map and Leaflet-Geoman for drawing. Both are stored in
-static/, so only the background map needs the internet.
+It uses Leaflet for the map, Leaflet-Geoman for drawing and our own globe.js for
+the opening flight to India. All are stored in static/, so only the background
+map needs the internet.
 """
 from pathlib import Path
 
@@ -36,6 +37,7 @@ HTML = f"""
   </div>
   <div class="tsm-box tsm-bar">Move over the map to see coordinates</div>
   <div class="tsm-box tsm-demo" hidden></div>
+  <canvas class="tsm-globe" role="img" aria-label="The Earth, moving closer to India. Click to skip." hidden></canvas>
 </div>
 """
 

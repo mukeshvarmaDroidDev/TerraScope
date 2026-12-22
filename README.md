@@ -55,7 +55,7 @@ export GEE_PROJECT=your-project-id          # macOS
 $env:GEE_PROJECT = "your-project-id"        # Windows PowerShell
 ```
 
-Then start the app from the same window. Never put the project login or keys in Git. A drawn area can be up to 12 x 12 km, because of the Earth Engine download limit.
+Then start the app from the same window. Never put the project login or keys in Git. A drawn area can be up to 9 x 9 km, because of the Earth Engine download limit.
 
 **Check available images** needs no login. It uses the public Earth Search catalogue. Place search uses OpenStreetMap Nominatim, which allows one search per second for the whole app ([policy](https://operations.osmfoundation.org/policies/nominatim/)).
 
@@ -97,6 +97,7 @@ two images -> check -> align -> detect changes -> measure -> dashboard and PDF r
 | `modules/integration/placeholders.py` | Temporary stand-ins for unfinished modules | Member 1 |
 | `modules/visualization/pages/` | One file per page. `workspace.py` is the main one | Member 1 |
 | `modules/visualization/workspace_map.*` | The interactive map (Leaflet) | Member 1 |
+| `static/globe.js` | The turning Earth on the homepage and at the start of the workspace | Member 1 |
 | `modules/visualization/dashboard.py` | The results panel | Member 1 |
 | `modules/visualization/theme.py`, `images.py` | Design system and pictures | Member 1 |
 | `modules/reporting/report_generator.py` | PDF report | Member 1 |

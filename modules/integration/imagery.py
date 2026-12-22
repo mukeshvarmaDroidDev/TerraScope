@@ -21,8 +21,8 @@ from rasterio.features import geometry_mask
 from rasterio.warp import transform_geom
 
 # Earth Engine sends at most 32 MB per direct download. Five decimal bands of
-# 12 x 12 km at 10 m are about 29 MB, so this is the largest safe square.
-MAX_SIDE_KM = 12
+# Earth Engine sends at most 32 MB at once. 9 x 9 km with 5 bands of 64-bit numbers fits.
+MAX_SIDE_KM = 9
 MIN_SIDE_KM = 0.5
 
 # Place search uses the free OpenStreetMap service. Its rules: at most one request

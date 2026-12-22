@@ -1,34 +1,34 @@
-.tsm { position: relative; height: calc(100dvh - 4.9rem); min-height: 460px; border-radius: 10px; overflow: hidden;
-  background: #17211d; font-family: "Source Sans", sans-serif; }
-.tsm-map { position: absolute; inset: 0; background: #17211d; z-index: 0; }
+.tsm { position: relative; height: calc(100dvh - 3.75rem); min-height: 460px; overflow: hidden;
+  background: #0e1216; font-family: "Source Sans", sans-serif; }
+.tsm-map { position: absolute; inset: 0; background: #0e1216; z-index: 0; }
 .tsm button { font: inherit; cursor: pointer; border: 0; }
 .tsm button:focus-visible, .tsm input:focus-visible { outline: 2px solid #9fd3b8; outline-offset: 1px; }
 .tsm .ico { font-family: "Material Symbols Rounded"; font-size: 21px; line-height: 1; font-weight: 400;
   font-feature-settings: "liga"; -webkit-font-feature-settings: "liga"; }
 
-.tsm-box { position: absolute; z-index: 5; background: #17211df2; color: #e9f0ec; border: 1px solid #36463e; border-radius: 9px; }
+.tsm-box { position: absolute; z-index: 5; background: #0e1216f2; color: #eef2f4; border: 1px solid #2f3943; border-radius: 9px; }
 .tsm-tools { top: 12px; left: 12px; display: flex; flex-direction: column; padding: 4px; gap: 2px; }
-.tsm-tools button { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 6px; background: none; color: #e9f0ec; }
-.tsm-tools button:hover:not(:disabled) { background: #2b3b33; }
-.tsm-tools button.on { background: #2f8a68; color: #fff; }
+.tsm-tools button { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 6px; background: none; color: #eef2f4; }
+.tsm-tools button:hover:not(:disabled) { background: #222b34; }
+.tsm-tools button.on { background: #1d7f5b; color: #fff; }
 .tsm-tools button:disabled { opacity: .35; cursor: default; }
-.tsm-tools hr { width: 100%; border: 0; border-top: 1px solid #36463e; margin: 3px 0; }
+.tsm-tools hr { width: 100%; border: 0; border-top: 1px solid #2f3943; margin: 3px 0; }
 
 .tsm-layers { top: 12px; right: 12px; width: 232px; max-height: calc(100% - 70px); overflow: auto; font-size: 14px; }
 .tsm-layers > button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: none; color: #fff; font-weight: 600; }
 .tsm-layers > button .ico:last-child { margin-left: auto; }
 .tsm-body { padding: 0 12px 12px; }
 .tsm-body[hidden] { display: none; }
-.tsm-body h4 { margin: 12px 0 5px; font-size: 13px; font-weight: 600; color: #a9bab1; font-family: inherit; letter-spacing: 0; padding: 0; }
+.tsm-body h4 { margin: 12px 0 5px; font-size: 13px; font-weight: 600; color: #a3b0bb; font-family: inherit; letter-spacing: 0; padding: 0; }
 .tsm-body label { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
-.tsm-body input { accent-color: #3fa57f; margin: 0; flex: none; }
+.tsm-body input { accent-color: #3fb68a; margin: 0; flex: none; }
 .tsm-body input[type=range] { width: 100%; height: 18px; }
 .tsm-swatch { width: 13px; height: 13px; border-radius: 3px; flex: none; }
-.tsm-compare { width: 100%; margin-top: 8px; padding: 7px; border-radius: 6px; background: #2b3b33 !important; color: #fff; }
-.tsm-compare.on { background: #2f8a68 !important; }
+.tsm-compare { width: 100%; margin-top: 8px; padding: 7px; border-radius: 6px; background: #222b34 !important; color: #fff; }
+.tsm-compare.on { background: #1d7f5b !important; }
 
 .tsm-bar { left: 12px; bottom: 12px; padding: 6px 11px; font-size: 13px; font-variant-numeric: tabular-nums; max-width: calc(100% - 24px); }
-.tsm-hint { top: 12px; left: 50%; transform: translateX(-50%); padding: 8px 14px; font-size: 14px; max-width: calc(100% - 540px); text-align: center; }
+.tsm-hint { bottom: 62px; left: 50%; transform: translateX(-50%); padding: 9px 16px; font-size: 14.5px; width: max-content; max-width: min(460px, calc(100% - 24px)); text-align: center; }
 .tsm-hint[hidden], .tsm-split[hidden] { display: none; }
 .tsm-demo { bottom: 12px; left: 50%; transform: translateX(-50%); background: #ffd972; color: #3f2e00; border: 0; font-weight: 700; padding: 7px 14px; font-size: 13px; white-space: nowrap; }
 
@@ -37,16 +37,23 @@
 .tsm-line::after { content: ""; position: absolute; top: 50%; left: 50%; width: 36px; height: 36px; margin: -18px; border-radius: 50%;
   background: #fff; box-shadow: 0 1px 6px #0008; }
 .tsm-line::before { content: "swap_horiz"; font-family: "Material Symbols Rounded"; font-feature-settings: "liga"; position: absolute;
-  top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1; color: #12382b; font-size: 24px; line-height: 1; }
-.tsm-split span { position: absolute; bottom: 52px; background: #17211de6; color: #fff; padding: 3px 10px; border-radius: 5px; font-size: 13px; }
+  top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1; color: #0e1216; font-size: 24px; line-height: 1; }
+.tsm-split span { position: absolute; bottom: 52px; background: #0e1216e6; color: #fff; padding: 3px 10px; border-radius: 5px; font-size: 13px; }
 .tsm-line { pointer-events: auto; cursor: ew-resize; touch-action: none; }
 
-.tsm .leaflet-control-attribution { background: #17211dcc; color: #b9c8c0; font-size: 11px; }
-.tsm .leaflet-control-attribution a { color: #cfe3d8; }
-.tsm .leaflet-control-scale-line { background: #17211dcc; color: #fff; border-color: #fff; text-shadow: none; }
+.tsm .leaflet-control-attribution { background: #0e1216cc; color: #b4bfc8; font-size: 11px; }
+.tsm .leaflet-control-attribution a { color: #dbe5ec; }
+.tsm .leaflet-control-scale-line { background: #0e1216cc; color: #fff; border-color: #fff; text-shadow: none; }
 @media (max-width: 768px) {
   .tsm { height: 68dvh; }
   .tsm-layers { width: 200px; }
-  .tsm-hint { top: auto; bottom: 52px; max-width: calc(100% - 24px); width: max-content; }
+  .tsm-hint { bottom: 62px; left: 50%; transform: translateX(-50%); padding: 9px 16px; font-size: 14.5px; width: max-content; max-width: min(460px, calc(100% - 24px)); text-align: center; }
   .tsm-demo { bottom: 52px; }
 }
+
+/* The Earth that flies to India when the workspace opens */
+.tsm-globe { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; background: #05070a; cursor: pointer; transition: opacity .9s; }
+.tsm-globe[hidden] { display: none; }
+.tsm-globe.away { opacity: 0; pointer-events: none; }
+.tsm-box { transition: opacity .6s; }
+.tsm.flying .tsm-box, .tsm.flying .leaflet-control-container { opacity: 0; pointer-events: none; }
