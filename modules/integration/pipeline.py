@@ -37,17 +37,19 @@ def original_pixel_size(function, image_path):
 
     prepare_images uses its setting DEFAULT_RESOLUTION (10 m). For a 50 m image that would
     create 25 times more pixels without any new detail. So we change the setting for this
-    one call and put the old value back afterwards.
+    one call and put the old value back afterwards. The lock makes other visitors wait,
+    so nobody gets the pixel size of someone else's area.
     """
     module = sys.modules.get(function.__module__)
     with rasterio.open(image_path) as src:
         size = abs(src.transform.a) if src.crs and src.crs.is_projected else 0
-    if size <= 10.5 or not hasattr(module, "DEFAULT_RESOLUTION"):
+    if not hasattr(module, "DEFAULT_RESOLUTION"):
         yield
         return
     with _pixel_lock:
         old = module.DEFAULT_RESOLUTION
-        module.DEFAULT_RESOLUTION = size
+        if size > 10.5:
+            module.DEFAULT_RESOLUTION = size
         try:
             yield
         finally:

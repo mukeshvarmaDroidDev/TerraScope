@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import streamlit as st
 
-from config.settings import APP_TITLE, CHANGE_CLASS_IDS, CLASSES, NODATA_CLASS
+from config.settings import APP_TITLE, CHANGE_CLASS_IDS, NODATA_CLASS
 from modules.integration.datasets import PRACTICE, practice_files
 from modules.integration.pipeline import load_function
 from modules.reporting.report_generator import format_area, format_indicator

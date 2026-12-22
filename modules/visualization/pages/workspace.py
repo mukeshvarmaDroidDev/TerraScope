@@ -178,7 +178,7 @@ def choose_drawn(where, when) -> dict:
     else:
         west, south, east, north = details["bbox"]
         where.html(f'<p class="ts-dock-text"><b>{details["area_ha"]:,.0f} ha</b> '
-                   f'{details["width_km"]:.1f} x {details["height_km"]:.1f} km<br>'
+                   f'<span>{details["width_km"]:.1f} x {details["height_km"]:.1f} km</span><br>'
                    f'{(south + north) / 2:.4f}, {(west + east) / 2:.4f}</p>')
     if problem:
         where.warning(problem)
@@ -309,7 +309,8 @@ def map_data(selection: dict) -> dict:
         data["area"] = {"title": context["area_name"], "shape": shape, "pictures": data["result"],
                         "sharp": not context["is_practice"] and has_photos(shape),
                         "periods": {"before": str(starts[0] or date(2019, 1, 31)), "after": str(starts[1] or date.today())},
-                        "dates": {"before": context["before_label"], "after": context["after_label"]}}
+                        "dates": {when: f"{start:%b %Y}" if start else context[f"{when}_label"]
+                                  for when, start in zip(("before", "after"), starts)}}
     elif shape and has_photos(shape):
         periods = selection.get("periods") or ((date(2019, 1, 1), date(2019, 2, 28)), (date.today(), date.today()))
         data["area"] = {"title": "Selected area", "shape": shape, "pictures": None, "sharp": True,

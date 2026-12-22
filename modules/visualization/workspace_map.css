@@ -107,7 +107,7 @@
 .tsv-legend { position: absolute; z-index: 3; bottom: 56px; left: 50%; transform: translateX(-50%); background: #0e1216f2; border-radius: 7px; padding: 6px 12px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .tsv-legend i { width: 130px; height: 9px; border-radius: 5px; } .tsv-legend small { color: #c3cdd4; }
 .tsv-note { position: absolute; z-index: 4; background: #07090cf0; border-radius: 7px; bottom: 100px; }
-.tsv-demo { position: absolute; z-index: 4; border-radius: 6px; }
+.tsv-demo { position: absolute; z-index: 4; border-radius: 6px; top: 8px; left: auto; right: 10px; transform: none; font-size: 12px; padding: 5px 10px; }
 .tsv footer { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 9px 14px; border-top: 1px solid #222b34; }
 .tsv-chips { display: flex; flex-wrap: wrap; gap: 6px; } .tsv-chips p { margin: 0; }
 .tsv-chips button { display: flex; align-items: center; gap: 7px; background: #1b2229; color: #eef2f4; border-radius: 16px; padding: 4px 12px; opacity: .55; }

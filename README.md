@@ -92,11 +92,13 @@ two images -> check -> align -> detect changes -> measure -> dashboard and PDF r
 | `config/settings.py` | Shared names, codes, colours and limits | Member 1 |
 | `modules/integration/pipeline.py` | Runs every step in order and checks each result | Member 1 |
 | `modules/integration/input_checks.py` | Finds unusable images before the analysis starts | Member 1 |
+| `modules/integration/open_archive.py` | Images without a login, exact previews, farmland map | Member 1 |
 | `modules/integration/imagery.py` | Place search, image list and the link to Earth Engine | Member 1 |
 | `modules/integration/datasets.py` | Finds the study areas in `data/raw/` | Member 1 |
 | `modules/integration/placeholders.py` | Temporary stand-ins for unfinished modules | Member 1 |
 | `modules/visualization/pages/` | One file per page. `workspace.py` is the main one | Member 1 |
 | `modules/visualization/workspace_map.*` | The interactive map (Leaflet) | Member 1 |
+| `modules/visualization/area_viewer.js` | The popup of the selected area: compare, timeline, views | Member 1 |
 | `static/globe.js` | The turning Earth on the homepage and at the start of the workspace | Member 1 |
 | `modules/visualization/dashboard.py` | The results panel | Member 1 |
 | `modules/visualization/theme.py`, `images.py` | Design system and pictures | Member 1 |

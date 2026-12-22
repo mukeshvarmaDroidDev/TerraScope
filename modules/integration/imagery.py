@@ -38,6 +38,7 @@ PLACE_URL = "https://nominatim.openstreetmap.org/search"
 APP_NAME = "TerraScope/1.0 (https://github.com/mukeshvarmaDroidDev/TerraScope)"
 _place_lock = threading.Lock()
 _last_place_request = 0.0
+_download_locks = {}
 
 # A public list of Sentinel-2 images. It needs no account.
 SCENE_URL = "https://earth-search.aws.element84.com/v1/search"
@@ -218,12 +219,17 @@ def download_pair(geometry: dict, before: tuple[date, date], after: tuple[date, 
     The same area and dates give the same folder name, so a second run uses the
     saved images and starts at once.
     """
-    area = area_details(geometry)
-    bbox, scale = area["bbox"], pixel_size(area)
     # Earth Engine leaves out the end date, so ask for one day more.
     periods = [(str(start), str(end + timedelta(days=1))) for start, end in (before, after)]
     name = hashlib.sha1(json.dumps([geometry, periods, service], sort_keys=True).encode()).hexdigest()[:16]
     folder = Path(library) / f"live_{name}"
+    with _download_locks.setdefault(name, threading.Lock()):  # two visitors with the same area: download once
+        return _get_pair(geometry, before, after, periods, folder, service)
+
+
+def _get_pair(geometry, before, after, periods, folder, service) -> dict:
+    area = area_details(geometry)
+    bbox, scale = area["bbox"], pixel_size(area)
     ready = folder / "ready.json"  # written last, so an interrupted download is never used
     if ready.exists():
         details = json.loads(ready.read_text(encoding="utf-8"))

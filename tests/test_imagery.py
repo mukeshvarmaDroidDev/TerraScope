@@ -275,3 +275,11 @@ def test_the_app_picks_earth_engine_only_when_it_is_signed_in(fake_earth_engine,
     assert imagery.best_service() == imagery.OPEN_ARCHIVE
     monkeypatch.setenv("GEE_PROJECT", "test")
     assert imagery.best_service() == imagery.EARTH_ENGINE
+
+
+def test_two_visitors_with_the_same_area_download_only_once(fake_earth_engine, practice_box, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(4) as pool:
+        jobs = [pool.submit(imagery.download_pair, practice_box, *PERIODS, tmp_path) for _ in range(4)]
+        results = [job.result() for job in jobs]
+    assert len(fake_earth_engine) == 1 and sum(not result["saved"] for result in results) == 1

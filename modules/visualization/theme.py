@@ -231,7 +231,9 @@ def use_full_screen(has_result: bool = False) -> None:
         .st-key-dock [data-testid="stDateInput"] * { font-size: 0.73rem; }
         .st-key-dock [data-testid="stDateInput"] [data-baseweb] > div, .st-key-dock [data-testid="stDateInput"] [role="group"] { padding-left: 0.35rem; padding-right: 0.2rem; }
         .st-key-dock button { padding-left: 0.3rem; padding-right: 0.3rem; }
-        .st-key-dock button p { font-size: 0.88rem; }
+        .st-key-dock button p { font-size: 0.86rem; overflow: visible; }
+        .st-key-dock button span:has(> [data-testid="stIconMaterial"]) { display: none; }
+        .ts-numbers { gap: 1rem; } .ts-numbers dd { font-size: 1.3rem !important; }
         .st-key-dock .ts-dock-text { font-size: 0.85rem; }
       }
       .ts-dock-text { margin: 0; line-height: 1.5; color: #a9b4bd; font-size: 0.95rem; }
@@ -240,7 +242,8 @@ def use_full_screen(has_result: bool = False) -> None:
       .st-key-short_result a[href="#full-result"] { display: block; text-align: center; background: #fff; color: #07090c; font-weight: 650; text-decoration: none; padding: 0.45rem; border-radius: 6px; }
       .st-key-short_result a[href="#full-result"]:hover { background: var(--mark); }
       .ts-numbers { display: flex; gap: 1.8rem; margin: 0; }
-      .ts-numbers dt { font-size: 0.85rem; color: #a9b4bd; } .ts-numbers dd { margin: 0; font-size: 1.5rem; font-weight: 750; font-family: "Schibsted Grotesk", sans-serif; letter-spacing: -0.02em; white-space: nowrap; }
+      .ts-dock-text span { white-space: nowrap; }
+      .ts-numbers dt { font-size: 0.85rem; color: #a9b4bd; white-space: nowrap; } .ts-numbers dd { margin: 0; font-size: 1.5rem; font-weight: 750; font-family: "Schibsted Grotesk", sans-serif; letter-spacing: -0.02em; white-space: nowrap; }
       .ts-bar { display: flex; height: 16px; border-radius: 4px; overflow: hidden; gap: 2px; margin-bottom: 0.6rem; }
       .ts-bar i { min-width: 3px; }
       .ts-bar-names { display: flex; flex-wrap: wrap; gap: 0.2rem 1.3rem; margin: 0; font-size: 0.93rem; }

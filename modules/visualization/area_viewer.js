@@ -47,7 +47,7 @@ const showDay = day => new Date(day + "T00:00").toLocaleDateString("en-GB", { da
 
 function createViewer(root) {
   const box = root.querySelector(".tsv"), find = selector => box.querySelector(selector);
-  const map = L.map(find(".tsv-map"), { zoomControl: false, zoomSnap: 0.25, attributionControl: true, minZoom: 9, maxZoom: 19 }).setView([20, 80], 12);
+  const map = L.map(find(".tsv-map"), { zoomControl: false, zoomSnap: 0.05, attributionControl: true, minZoom: 9, maxZoom: 19 }).setView([20, 80], 12);
   map.attributionControl.setPrefix(false);
   L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
   ["before", "after", "change", "names", "shade"].forEach((name, i) => { const pane = map.createPane(name); pane.style.zIndex = 410 + i * 10; if (i > 1) pane.style.pointerEvents = "none"; });
@@ -261,7 +261,7 @@ function createViewer(root) {
   // ---- buttons
   const press = (group, name) => box.querySelectorAll(`[data-${group}]`).forEach(button => button.setAttribute("aria-pressed", String(button.dataset[group] === name)));
   const setMode = name => { if (name === "timeline" && source === "measured") setSource("photo"); stop(); mode = name; press("mode", name); draw(); };
-  const setSource = name => { source = name; press("source", name); if (name === "measured" && mode === "timeline") { stop(); mode = "compare"; press("mode", mode); } draw(); };
+  const setSource = name => { source = name; press("source", name); if (name === "measured" && mode === "timeline") { stop(); mode = "compare"; press("mode", mode); } if (!moved) fit(); draw(); };
   box.querySelectorAll("[data-mode]").forEach(button => button.onclick = () => setMode(button.dataset.mode));
   box.querySelectorAll("[data-source]").forEach(button => button.onclick = () => setSource(button.dataset.source));
   box.querySelectorAll("[data-view]").forEach(button => button.onclick = () => { view = button.dataset.view; press("view", view); draw(); });
@@ -276,7 +276,7 @@ function createViewer(root) {
   box.onkeydown = event => { if (event.key === "Escape") close(); };
   let moved = false;                            // after the user moved the map, keep that view
   map.on("dragstart", () => { moved = true; }); find(".tsv-map").addEventListener("wheel", () => { moved = true; }, { passive: true });
-  const fit = () => map.fitBounds(area.bounds, { paddingTopLeft: [60, 14], paddingBottomRight: [60, area.pictures ? 66 : 20], animate: false });
+  const fit = () => map.fitBounds(area.bounds, { paddingTopLeft: [60, 14], paddingBottomRight: [60, source === "measured" ? 64 : 20], animate: false });
 
   // ---- detected changes
   const drawChanges = () => {
