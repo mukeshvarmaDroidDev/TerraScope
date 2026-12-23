@@ -126,6 +126,12 @@ def test_analysis_works_when_the_database_is_down(signed_in, monkeypatch):
     assert not app.exception and "analysis" in app.session_state
 
 
+def test_privacy_page_opens_without_keys():
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    app.switch_page(f"{PAGES}privacy.py").run()
+    assert not app.exception and "Delete your data" in html_of(app)
+
+
 def test_guest_sees_the_sign_in_button(database, monkeypatch):
     monkeypatch.setattr(accounts, "enabled", lambda: True)
     monkeypatch.setattr(accounts, "current_user", lambda: None)

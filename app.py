@@ -16,6 +16,7 @@ for key in ("image_source", "study_area", "before_period", "after_period", "serv
         st.session_state[key] = st.session_state[key]
 
 pages = [st.Page(path, title=title, default=path == theme.WORKSPACE) for path, title in theme.visible_pages().items()]
+pages.append(st.Page(theme.PRIVACY, title="Privacy", visibility="hidden"))  # the link is at the bottom of each page
 current_page = st.navigation(pages, position="top")
 
 theme.show_header(current_page.title)

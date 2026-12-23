@@ -8,6 +8,7 @@ Newest first.
 - The results are saved in Supabase (PostgreSQL). Images are not saved there
 - Without the keys the page is hidden and the app works as before. Guests can use everything else
 - If the database does not answer, the analysis still works
+- New Privacy page, linked at the bottom of the pages
 
 ## 23 December 2026: run button and event rules
 

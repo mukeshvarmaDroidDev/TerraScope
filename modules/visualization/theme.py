@@ -20,7 +20,7 @@ WORKSPACE, HOME, FORECAST, EXPLORE, METHODOLOGY, ABOUT = [
 # The first page opens when TerraScope starts.
 PAGE_TITLES = {WORKSPACE: "Workspace", FORECAST: "Forecast", EXPLORE: "Explore", METHODOLOGY: "Methodology",
                ABOUT: "About", HOME: "Home"}
-ANALYSES = FOLDER + "analyses.py"
+ANALYSES, PRIVACY = FOLDER + "analyses.py", FOLDER + "privacy.py"
 
 # "st-key-name" is the class Streamlit gives to st.container(key="name").
 CSS = """
@@ -213,6 +213,7 @@ def show_footer() -> None:
             with st.container(key="footer_links"):
                 for page, title in visible_pages().items():
                     st.page_link(page, label=title)
+                st.page_link(PRIVACY, label="Privacy")
         abilities.html("<h4>What it does</h4><ul><li>Image comparison</li><li>Change detection</li>"
                        "<li>Area measurement</li><li>Environmental indicators</li><li>Two-year forecast</li><li>PDF reports</li></ul>")
         project.html("<h4>Project</h4><p>A hackathon project by a team of four, designed for free "

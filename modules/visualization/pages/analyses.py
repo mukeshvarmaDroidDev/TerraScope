@@ -16,6 +16,7 @@ def show_sign_in() -> None:
     st.caption("Sign in before you start an analysis: the page loads again, so an open result is lost. "
                "We save a number for your account, the areas you analyse, the dates and the results. "
                "We do not save your name, your email or your password.")
+    st.page_link(theme.PRIVACY, label="Privacy: what we save and how to delete it")
 
 
 def open_again(row: dict) -> None:
