@@ -45,6 +45,15 @@ These are plans. They are not part of the app today.
 - **Telugu and Hindi**
 """)
 
+st.header("Use of AI and open source", anchor=False)
+st.markdown("""
+- We used Claude, an AI assistant, to write a large part of the code, the tests and the documents. The team chose the
+  problem and the features, set everything up and tested the app.
+- No result comes from an AI model. The app uses fixed rules and statistics.
+- The app is built with open-source software and free data. All names and licences are in the
+  [README](https://github.com/mukeshvarmaDroidDev/TerraScope#open-source-software-and-data).
+""")
+
 st.header("Project status", anchor=False)
 st.markdown("Which team modules are connected. Placeholders let the app run, but their output is not real.")
 rows = []

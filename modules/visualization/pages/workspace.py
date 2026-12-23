@@ -145,7 +145,9 @@ def on_search() -> None:
 
 
 def choose_period(place, label: str, default: tuple, key: str) -> tuple[date, date] | None:
-    chosen = place.date_input(label, default, min_value=FIRST_IMAGE,
+    if key not in st.session_state:  # app.py keeps the user's own dates between pages
+        st.session_state[key] = default
+    chosen = place.date_input(label, min_value=FIRST_IMAGE,
                               max_value=date.today(), format="DD/MM/YYYY", key=key)
     return chosen if len(chosen) == 2 else None  # the user has picked only the first day so far
 
@@ -338,7 +340,7 @@ def show_dock() -> dict:
         choice = what.radio("Images", sources, key="image_source", horizontal=True)
         choose = {DRAW: choose_drawn, PREPARED: choose_prepared, UPLOAD: choose_upload, PRACTICE: choose_practice}
         selection = choose[choice](where, when)
-        if run.button("Run analysis", type="primary", width="stretch", icon=":material/play_arrow:",
+        if run.button("Run analysis", type="primary", width="stretch", icon=":material/play_arrow:", key="run_analysis",
                       disabled=not selection["ready"]):
             with st.container(key="progress"):
                 run_analysis(selection)

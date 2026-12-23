@@ -330,7 +330,13 @@ function createViewer(root) {
   find("[data-tool=match]").onclick = event => { matched = !matched; event.currentTarget.setAttribute("aria-pressed", String(matched)); tint(); };
   find("[data-tool=names]").onclick = event => { const on = !map.hasLayer(names); on ? names.addTo(map) : names.remove(); event.currentTarget.setAttribute("aria-pressed", String(on)); };
   find(".tsv-close").onclick = () => close();
-  root.querySelector(".tsv-shadow").onclick = () => close();
+  const runButton = () => document.querySelector(".st-key-run_analysis button");   // the Run button in the bar below the map
+  root.querySelector(".tsv-shadow").onclick = ({ clientX, clientY }) => {
+    const place = runButton()?.getBoundingClientRect();     // the user can see that button through the shadow, so a click there must work
+    const onRun = place && clientX > place.left && clientX < place.right && clientY > place.top && clientY < place.bottom;
+    close();
+    if (onRun && !area.pictures) runButton().click();
+  };
   box.onkeydown = event => { if (event.key === "Escape") close(); };
   let moved = false;                            // after the user moved the map, keep that view
   map.on("dragstart", () => { moved = true; }); find(".tsv-map").addEventListener("wheel", () => { moved = true; }, { passive: true });
@@ -340,7 +346,10 @@ function createViewer(root) {
   const drawChanges = () => {
     overlays.forEach(layer => layer.remove()); overlays = [];
     const chips = find(".tsv-chips");
-    if (!area.pictures) { chips.innerHTML = "<p>Press <b>Run analysis</b> to measure what changed here.</p>"; return; }
+    if (!area.pictures) { chips.innerHTML = '<button type="button" class="tsv-run">Run analysis</button><p>to measure what changed here.</p>';
+      chips.firstChild.onclick = () => { close(); runButton()?.click(); };
+      return;
+    }
     const layers = {};
     const refresh = () => {
       overlays.forEach(layer => layer.remove()); overlays = [];

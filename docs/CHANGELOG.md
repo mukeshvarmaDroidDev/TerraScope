@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 23 December 2026: run button and event rules
+
+- The area popup has its own "Run analysis" button. Before, the popup covered the button
+- On the public website the bar is higher, so the badge of Streamlit no longer covers the buttons
+- Three choices under "Images" are shown one below the other, so no text overlaps
+- README: problem statement, team, use of AI tools, open-source software and data
+
 ## 23 December 2026: map fixes
 
 - Practice data no longer moves the map to the sea. It is shown without a background map, and the map returns to the old place afterwards

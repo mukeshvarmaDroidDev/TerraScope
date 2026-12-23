@@ -66,4 +66,10 @@ Each one solves a different problem. Radar satellites (Sentinel-1, and NISAR fro
 Radar pictures look very different from normal pictures, so they need their own rules and their own test. Landsat pixels are 30 m and ours are 10 m, so the two cannot simply be mixed. We wanted one satellite to work correctly first.
 
 **Who did what?**
-Every member should answer for the part they own. See the table in the README. Say openly that the team used an AI assistant for coding, if the rules of the event ask for it or a judge asks.
+Every member should answer for the part they own. See the table in the README. One sentence each is enough: what my part does, how it works, and one thing it cannot do.
+
+**Did you use AI?**
+Yes. The event rules ask for openness, so say it first and simply: "We used Claude, an AI assistant, to write a large part of the code, the tests and the documents. We chose the problem and the features, set everything up, tested it and decided what stays. The results do not come from AI. They come from fixed rules that we can explain."
+
+**What did you use that you did not write?**
+Open-source libraries such as Streamlit, Leaflet and Rasterio, and free data such as Sentinel-2. The README lists all of them with their licences.
