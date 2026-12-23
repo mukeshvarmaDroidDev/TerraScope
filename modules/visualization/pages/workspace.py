@@ -116,11 +116,11 @@ def choose_practice(where, when) -> dict:
     where.caption("A drawn test pattern. Use it to try the app without satellite images.")
     files = practice_files()
     return {
-        "ready": True, "preview": files["before"],
+        "ready": True,
         "inputs": {"before_path": files["before"], "after_path": files["after"],
                    "cropland_path": files["cropland"], "reference_path": files["reference"]},
         "context": make_context("Practice area", "Synthetic test pattern",
-                                ("Practice image 1", None), ("Practice image 2", None),
+                                ("Image 1", None), ("Image 2", None),
                                 is_practice=True),
     }
 
@@ -297,12 +297,16 @@ def map_data(selection: dict) -> dict:
     saved, drawing = st.session_state.get("analysis"), st.session_state["image_source"] == DRAW
     shape = st.session_state.get("aoi") if drawing else None
     data = {"aoi": shape, "canDraw": drawing, "places": st.session_state.get("places"), "result": None,
-            "classes": describe_classes(saved["result"] if saved else None), "area": None, "demo": None}
+            "classes": describe_classes(saved["result"] if saved else None), "area": None, "demo": None,
+            "practice": bool(saved and saved["context"]["is_practice"])}
+    focus = None
     if saved:
         result, context = saved["result"], saved["context"]
         data["result"] = load_pictures(str(result["prepared"]["before_path"]), str(result["prepared"]["after_path"]),
                                        str(result["changes"]["change_map_path"]))
-        st.session_state["focus"] = {"id": "result " + data["result"]["id"], "bounds": data["result"]["bounds"]}
+        focus = {"id": "result " + data["result"]["id"], "bounds": data["result"]["bounds"]}
+        if not data["practice"]:  # the test pattern has no real place, so the map must not stay there
+            st.session_state["focus"] = focus
         if context["is_practice"] or "detect_changes" in result["placeholders"]:
             data["demo"] = theme.DEMO_LABEL
         starts = context["starts"]
@@ -318,17 +322,20 @@ def map_data(selection: dict) -> dict:
     elif "preview" in selection:
         path = str(selection["preview"])
         st.session_state["focus"] = {"id": "area " + path, "bounds": images.web_grid(path)[3]}
-    data["focus"] = st.session_state.get("focus")
+    data["focus"] = focus or st.session_state.get("focus")
     return data
 
 
 def show_dock() -> dict:
     """The bar below the map: what to compare, where, when, and the Run button."""
-    if "image_source" not in st.session_state:
+    sources = [DRAW, PREPARED, UPLOAD, PRACTICE]
+    if not list_study_areas():  # for example online, where no images are stored
+        sources.remove(PREPARED)
+    if st.session_state.get("image_source") not in sources:
         st.session_state["image_source"] = DRAW
     with st.container(key="dock"):
         what, where, when, run = st.columns([1.35, 0.8, 3.1, 0.75], gap="small", vertical_alignment="center")
-        choice = what.radio("Images", [DRAW, PREPARED, UPLOAD, PRACTICE], key="image_source", horizontal=True)
+        choice = what.radio("Images", sources, key="image_source", horizontal=True)
         choose = {DRAW: choose_drawn, PREPARED: choose_prepared, UPLOAD: choose_upload, PRACTICE: choose_practice}
         selection = choose[choice](where, when)
         if run.button("Run analysis", type="primary", width="stretch", icon=":material/play_arrow:",
@@ -361,6 +368,9 @@ def show_short_result(saved: dict, selection: dict) -> None:
 
 
 def main() -> None:
+    saved = st.session_state.get("analysis")
+    if saved and saved["context"]["is_practice"] and st.session_state.get("image_source") != PRACTICE:
+        del st.session_state["analysis"]  # never keep the test pattern next to a real place
     theme.use_full_screen(has_result="analysis" in st.session_state)
     map_place = st.container()  # above the bar, but drawn last because it needs the selection
     selection = show_dock()

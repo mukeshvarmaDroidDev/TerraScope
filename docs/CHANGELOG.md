@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 23 December 2026: map fixes
+
+- Practice data no longer moves the map to the sea. It is shown without a background map, and the map returns to the old place afterwards
+- Where the map service has no photo at a close zoom, a coarser photo is shown, not "Map data not yet available". This also repairs Terrain at close zoom
+- "Prepared area" and "Study areas" are hidden when there are none, for example online
+- The practice window no longer says that its images come from Sentinel-2
+- These changes are only for the display. No measurement changed
+
 ## 23 December 2026: new logo
 
 - Binoculars: land in one lens, satellite measurement in the other. In the top bar and the browser tab

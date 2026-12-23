@@ -7,19 +7,42 @@
    data.result    pictures of the last analysis, or null
    data.classes   [{id, name, color, size, skipped}]
    data.area      what the area viewer shows, or null
-   data.demo      text of the demo label, or null                                         */
+   data.demo      text of the demo label, or null
+   data.practice  true while the drawn test pattern is shown; it has no real place        */
 
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
 const BASEMAPS = {
-  Satellite: [ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Esri, Maxar, Earthstar Geographics", maxZoom: 19, maxNativeZoom: 18 }],
+  Satellite: [ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false", { attribution: "Esri, Maxar, Earthstar Geographics", maxZoom: 19, maxNativeZoom: 18 }],
   Streets: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png",
     { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19 }],
-  Terrain: [ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "Terrain: Esri and its data partners", maxZoom: 19, maxNativeZoom: 18 }],
+  Terrain: [ESRI + "World_Topo_Map/MapServer/tile/{z}/{y}/{x}?blankTile=false", { attribution: "Terrain: Esri and its data partners", maxZoom: 19, maxNativeZoom: 18 }],
   "No background": null,
 };
 const SMOOTH = { keepBuffer: 4, updateWhenZooming: false, detectRetina: false };  // keep map pieces around the screen ready
 const NAMES = [ESRI + "Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"];
 const SHAPE = { color: "#ffd24a", weight: 2.5, fillOpacity: 0.06 };
+
+/* A background map. Some places have no photo at the closest zoom steps, for example the sea.
+   Then the next coarser piece is stretched, so the map never shows "Map data not yet available". */
+function backgroundMap(url, options) {
+  const layer = L.tileLayer(url, options);
+  layer.createTile = function (coords, done) {
+    const box = document.createElement("div"), picture = new Image(), zoom = this._getZoomForUrl();
+    let up = 0;
+    const load = () => {
+      const size = 2 ** up, x = Math.floor(coords.x / size), y = Math.floor(coords.y / size);
+      picture.style.cssText = `position:absolute;width:${size * 100}%;height:${size * 100}%;left:${(x * size - coords.x) * 100}%;top:${(y * size - coords.y) * 100}%`;
+      picture.src = L.Util.template(url, { x, y, z: zoom - up });
+    };
+    picture.alt = ""; box.append(picture);
+    box.style.cssText = "overflow:hidden;mix-blend-mode:plus-lighter";   // the blend hides thin lines between the pieces
+    picture.onload = () => done(null, box);
+    picture.onerror = () => { if (up < 9 && zoom - up > 3) { up++; load(); } else done(null, box); };
+    load();
+    return box;
+  };
+  return layer;
+}
 
 function loadOnce(tag, attributes) {   // our own copies of the map tools, from static/
   const url = attributes.src || attributes.href;
@@ -69,7 +92,7 @@ async function build(root) {
     const old = base;
     root.baseName = name; base = null;
     if (BASEMAPS[name]) {
-      base = L.tileLayer(BASEMAPS[name][0], { ...SMOOTH, ...BASEMAPS[name][1] }).addTo(map).bringToBack();
+      base = backgroundMap(BASEMAPS[name][0], { ...SMOOTH, ...BASEMAPS[name][1] }).addTo(map).bringToBack();
       if (old) { const done = () => old.remove(); base.once("load", done); setTimeout(done, 4000); }  // no black flash
     } else old?.remove();
     setNames();
@@ -232,7 +255,7 @@ async function build(root) {
   find(".tsm-view").onclick = openViewer;
 
   // ---- called every time Python sends new data
-  let focusId = null, first = true;
+  let focusId = null, first = true, before = null;   // before: the map as it was before the practice result
   root.update = data => {
     const text = JSON.stringify(data.aoi ?? null);
     if (text !== shapeText) {                   // the area was changed by Python
@@ -240,6 +263,13 @@ async function build(root) {
       setShape(data.aoi ? L.geoJSON(data.aoi, { style: SHAPE, pmIgnore: false }).getLayers()[0].addTo(map) : null);
     }
     ["rectangle", "polygon", "freehand", "edit", "clear"].forEach(name => { tool(name).hidden = !data.canDraw; });
+    if (data.practice && !before) {             // the test pattern has no real place, so show it without a map
+      before = { name: root.baseName, center: map.getCenter(), zoom: map.getZoom() };
+      setBase("No background");
+    } else if (!data.practice && before) {      // back to the map, where the user was
+      setBase(before.name); map.setView(before.center, before.zoom, { animate: false });
+      before = null; focusId = data.focus?.id ?? null;
+    }
     const id = data.result?.id ?? null;
     if (id !== resultId || first) {
       Object.values(layers).forEach(layer => layer.remove());

@@ -43,11 +43,10 @@ def open_analysis(image_source: str, area: str | None = None) -> None:
 
 
 def show_prepared_areas() -> None:
-    theme.section("Study areas", "Places with satellite images that are ready to analyse.")
     areas = list_study_areas()
-    if not areas:
-        st.info("No study areas have been added yet. You can try the demo below, or draw "
-                "your own area in the workspace.")
+    if not areas:  # for example online, where no images are stored
+        return
+    theme.section("Study areas", "Places with satellite images that are ready to analyse.")
     for number, (name, area) in enumerate(areas.items()):
         with st.container(border=True):
             left, right = st.columns([4, 1], vertical_alignment="center")

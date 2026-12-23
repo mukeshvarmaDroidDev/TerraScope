@@ -14,7 +14,7 @@
 | Choice | Meaning |
 |---|---|
 | Draw an area | Any place in the world. The app gets the images for you |
-| Prepared area | Images that are already on this computer. Good for a demo without internet |
+| Prepared area | Images that are already on this computer. Good for a demo without internet. Hidden when there are none |
 | Upload images | Your own two GeoTIFF files |
 | Practice data | A drawn pattern to try the app. **Not a real place** |
 

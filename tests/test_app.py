@@ -194,3 +194,18 @@ def test_a_place_on_the_explore_page_opens_the_map_there():
     assert not app.exception
     assert app.session_state["focus"]["id"] == "place Visakhapatnam"
     assert next(radio for radio in app.radio if radio.label == "Images").value == "Draw an area"
+
+
+def test_practice_data_never_moves_the_map_to_the_sea():
+    app = run_button(start_app_with_practice()).click().run()
+    assert "focus" not in app.session_state  # the test pattern has no real place
+    next(radio for radio in app.radio if radio.label == "Images").set_value("Draw an area").run()
+    assert not app.exception
+    assert "analysis" not in app.session_state  # no test result next to a real place
+
+
+def test_prepared_area_is_hidden_when_there_is_none(tmp_path, monkeypatch):
+    monkeypatch.setattr(datasets.list_study_areas, "__defaults__", (tmp_path,))
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    choice = next(radio for radio in app.radio if radio.label == "Images")
+    assert "Prepared area" not in choice.options and choice.value == "Draw an area"
