@@ -4,7 +4,7 @@ from datetime import date, datetime
 import streamlit as st
 
 from config.settings import BANDS, CHANGE_CLASS_IDS, CLASS_COLORS, CLASSES, PROCESSED_DIR
-from modules.integration import imagery, open_archive
+from modules.integration import accounts, imagery, open_archive
 from modules.integration.datasets import (DRAW, PRACTICE, PREPARED, UPLOAD, find_reference,
                                           list_study_areas, period_label, practice_files)
 from modules.integration.imagery import ImageryError
@@ -192,9 +192,9 @@ def choose_drawn(where, when) -> dict:
     before = choose_period(left, "Before", earlier, "before_period")
     after = choose_period(right, "After", latest, "after_period")
     in_order = bool(before and after and before[1] < after[0])
-    name = "My study area"
+    st.session_state.setdefault("study_name", "My study area")
     with more.popover("More", icon=":material/tune:", width="stretch"):
-        name = st.text_input("Name for this study", name)
+        name = st.text_input("Name for this study", key="study_name")
         if "service" not in st.session_state:
             st.session_state["service"] = imagery.best_service()
         service = st.radio("Get the images from", [imagery.OPEN_ARCHIVE, imagery.EARTH_ENGINE], key="service",
@@ -272,7 +272,21 @@ def run_analysis(selection: dict) -> None:
         status.update(label="Analysis complete", state="complete", expanded=False)
     st.session_state["analysis"] = {"result": result, "selection": selection, "context": context}
     st.toast("Analysis complete", icon=":material/check:")
+    save_for_user(selection, result, context)
     st.rerun()  # the bar becomes taller, so draw the page once more
+
+
+def save_for_user(selection: dict, result: dict, context: dict) -> None:
+    """Keep the result for a signed-in user. A problem here must never stop the analysis."""
+    user = accounts.current_user()
+    if not user or "geometry" not in selection or not result["analysis"]:
+        return
+    try:
+        accounts.save_analysis(user, context["area_name"], selection["inputs"],
+                               sum(result["analysis"]["area_ha"].values()), result["analysis"])
+        st.toast("Saved in My analyses", icon=":material/bookmark:")
+    except accounts.AccountError as error:
+        st.toast(str(error), icon=":material/warning:")
 
 
 # ---------------------------------------------------------------- the page
@@ -341,7 +355,7 @@ def show_dock() -> dict:
         choose = {DRAW: choose_drawn, PREPARED: choose_prepared, UPLOAD: choose_upload, PRACTICE: choose_practice}
         selection = choose[choice](where, when)
         if run.button("Run analysis", type="primary", width="stretch", icon=":material/play_arrow:", key="run_analysis",
-                      disabled=not selection["ready"]):
+                      disabled=not selection["ready"]) or (st.session_state.pop("run_again", False) and selection["ready"]):
             with st.container(key="progress"):
                 run_analysis(selection)
         saved = st.session_state.get("analysis")
