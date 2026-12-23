@@ -45,6 +45,24 @@ h1, h2, h3, h4 { font-family: "Schibsted Grotesk", sans-serif; letter-spacing: -
 .st-key-nav_start a * { color: #07090c; font-weight: 650; }
 .st-key-nav_start a:hover { background: var(--mark); }
 
+/* The account in the top bar. Phones show only its icon. */
+[class*="st-key-nav_account"] { position: fixed; top: 0.65rem; right: 13.6rem; z-index: 999991; width: auto; }
+.st-key-nav_account_map { right: 3.6rem; }
+[class*="st-key-nav_account"] a { background: #10161c; border: 1px solid #ffffff59; border-radius: 6px; padding: 0.4rem 0.8rem; }
+[class*="st-key-nav_account"] a * { color: #fff; font-weight: 650; white-space: nowrap; }
+[class*="st-key-nav_account"] a:hover { border-color: var(--mark); }
+@media (max-width: 1200px) { [class*="st-key-nav_account"] { right: 3.6rem; } }
+@media (min-width: 769px) and (max-width: 1200px) { .stApp:has(.st-key-nav_account) .st-key-nav_start { display: none; } }
+@media (min-width: 769px) and (max-width: 1000px) { [class*="st-key-nav_account"] { display: none; } }  /* the page is in the menu too */
+@media (max-width: 480px) { [class*="st-key-nav_account"] { right: 0.8rem; } [class*="st-key-nav_account"] a p { display: none; } }
+
+/* The sign-in window. It appears five seconds after the page opens. */
+.st-key-welcome { position: fixed; z-index: 999992; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(25rem, calc(100vw - 2rem));
+  background: #10161c; border: 1px solid #ffffff40; border-radius: 10px; padding: 1.6rem; gap: 0.8rem; box-shadow: 0 0 0 100vmax #05070a99;
+  visibility: hidden; animation: ts-welcome 0s 5s forwards; }
+.st-key-welcome h3 { padding: 0; font-size: 1.5rem; }
+@keyframes ts-welcome { to { visibility: visible; } }
+
 /* A familiar menu icon for the button that opens the page menu on small screens */
 [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"] { font-size: 0; }
 [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"]::before { content: "menu"; font-size: 26px; }
@@ -202,6 +220,27 @@ def show_header(page_name: str) -> None:
     if page_name != PAGE_TITLES[WORKSPACE]:
         with st.container(key="nav_start"):
             st.page_link(WORKSPACE, label="Open workspace")
+    if accounts.enabled():  # the account, or the way to sign in, on every page
+        user = accounts.current_user()
+        name = ((user["name"] or user["email"]).split() or ["My account"])[0][:14] if user else "Log in / Sign up"
+        with st.container(key="nav_account_map" if page_name == PAGE_TITLES[WORKSPACE] else "nav_account"):
+            st.page_link(ANALYSES, label=name, icon=":material/account_circle:")
+        if not user:
+            show_welcome(page_name)
+
+
+def show_welcome(page_name: str) -> None:
+    """Invite a guest to sign in: once per visit, on the first page, before any area is drawn."""
+    first_page = st.session_state.setdefault("welcome_page", page_name)
+    if first_page != page_name or page_name == "My analyses" or st.session_state.get("aoi"):
+        st.session_state["welcome_page"] = "closed"
+        return
+    with st.container(key="welcome"):
+        st.html("<h3>Welcome to TerraScope</h3><p>Sign in with Google to save your analyses and the areas you "
+                "looked at. A new account is made the first time.</p>")
+        st.button("Log in / Sign up with Google", type="primary", width="stretch", on_click=st.login, key="welcome_login")
+        st.button("Continue as guest", width="stretch", key="welcome_guest",
+                  on_click=lambda: st.session_state.update(welcome_page="closed"))
 
 
 def show_footer() -> None:
