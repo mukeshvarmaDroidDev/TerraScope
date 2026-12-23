@@ -26,6 +26,7 @@ ANALYSES, PRIVACY = FOLDER + "analyses.py", FOLDER + "privacy.py"
 CSS = """
 <style>
 .st-key-scripts { display: none; }
+.stApp [data-stale="true"] { opacity: 1 !important; transition: none !important; }  /* no fading while the page is drawn again */
 .stApp { --ink: #eef2f4; --muted: #a9b4bd; --line: #2a323b; --mark: #ffd24a; }
 .stMainBlockContainer { max-width: 1200px; padding-top: 6rem; padding-bottom: 0; }
 h1, h2, h3, h4 { font-family: "Schibsted Grotesk", sans-serif; letter-spacing: -0.025em; text-wrap: balance; }
