@@ -4,6 +4,7 @@ from datetime import date
 import streamlit as st
 
 from config.settings import APP_TITLE, CHANGE_CLASS_IDS, CLASS_COLORS, CLASSES, NODATA_CLASS, PROJECT_ROOT
+from modules.integration import accounts
 
 NEUTRAL = "#c3ccc6"  # "No change", which has no colour in settings.py
 NODATA_COLOR = "#969696"
@@ -19,6 +20,7 @@ WORKSPACE, HOME, FORECAST, EXPLORE, METHODOLOGY, ABOUT = [
 # The first page opens when TerraScope starts.
 PAGE_TITLES = {WORKSPACE: "Workspace", FORECAST: "Forecast", EXPLORE: "Explore", METHODOLOGY: "Methodology",
                ABOUT: "About", HOME: "Home"}
+ANALYSES, PRIVACY = FOLDER + "analyses.py", FOLDER + "privacy.py"
 
 # "st-key-name" is the class Streamlit gives to st.container(key="name").
 CSS = """
@@ -184,6 +186,13 @@ CLOSE_MENU = """
 """
 
 
+def visible_pages() -> dict:
+    """The pages in the menu. "My analyses" is only there when sign-in is switched on."""
+    if not accounts.enabled():
+        return PAGE_TITLES
+    return {**dict(list(PAGE_TITLES.items())[:2]), ANALYSES: "My analyses", **PAGE_TITLES}
+
+
 def show_header(page_name: str) -> None:
     """Page styles, logo and the Open workspace button in the top bar."""
     st.html(CSS)
@@ -202,8 +211,9 @@ def show_footer() -> None:
         with links:
             st.html("<h4>Pages</h4>")
             with st.container(key="footer_links"):
-                for page, title in PAGE_TITLES.items():
+                for page, title in visible_pages().items():
                     st.page_link(page, label=title)
+                st.page_link(PRIVACY, label="Privacy")
         abilities.html("<h4>What it does</h4><ul><li>Image comparison</li><li>Change detection</li>"
                        "<li>Area measurement</li><li>Environmental indicators</li><li>Two-year forecast</li><li>PDF reports</li></ul>")
         project.html("<h4>Project</h4><p>A hackathon project by a team of four, designed for free "

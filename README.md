@@ -119,6 +119,7 @@ monthly satellite measurements -> forecast -> test on hidden months -> Forecast 
 | `config/settings.py` | Shared names, codes, colours and limits | Member 1 |
 | `modules/integration/pipeline.py` | Runs every step in order and checks each result | Member 1 |
 | `modules/integration/input_checks.py` | Finds unusable images before the analysis starts | Member 1 |
+| `modules/integration/accounts.py` | Sign-in and saved analyses (optional, Supabase) | Member 1 |
 | `modules/integration/open_archive.py` | Images without a login, exact previews, farmland map | Member 1 |
 | `modules/integration/imagery.py` | Place search, image list and the link to Earth Engine | Member 1 |
 | `modules/integration/datasets.py` | Finds the study areas in `data/raw/` | Member 1 |
@@ -204,6 +205,7 @@ We did not write these. We use them under their licences, with thanks.
 | Calculation | NumPy, pandas, OpenCV | BSD 3-Clause, BSD 3-Clause, Apache 2.0 |
 | Charts and PDF | Plotly, ReportLab, pypdfium2 | MIT, BSD, BSD 3-Clause / Apache 2.0 |
 | Downloads | Requests, certifi | Apache 2.0, MPL 2.0 |
+| Sign-in (optional) | Authlib, HTTPX | BSD 3-Clause |
 | Tests | pytest | MIT |
 | Heading font | Schibsted Grotesk | SIL Open Font License |
 

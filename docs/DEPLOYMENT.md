@@ -49,6 +49,31 @@ the whole content of the JSON key
 
 If a key becomes public, delete it in Google Cloud at once and create a new one.
 
+## Sign-in and saved analyses (optional)
+
+Without these keys, the page "My analyses" stays hidden.
+
+1. **Supabase:** create a project. Open the SQL Editor and run `docs/supabase_setup.sql`. In Settings > API Keys, copy a secret key (`sb_secret_...`).
+2. **Google Cloud:** open Google Auth Platform. Set the app name and choose External users, then publish the app. Create a client of type Web application with this redirect address:
+   `https://terrascope-india.streamlit.app/oauth2callback`
+3. **Streamlit:** add this at the END of Secrets, then reboot the app:
+
+```toml
+SUPABASE_URL = "https://your-project.supabase.co"
+SUPABASE_KEY = "sb_secret_..."
+
+[auth]
+redirect_uri = "https://terrascope-india.streamlit.app/oauth2callback"
+cookie_secret = "a long random text"
+client_id = "....apps.googleusercontent.com"
+client_secret = "..."
+server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
+```
+
+To switch it off, delete these lines and reboot. **Never put these keys in Git or in a chat.**
+
+What we save: Google's number for the account, each area the user draws or analyses, the dates and the hectares. We do not save names, emails, passwords or images. Only our server can read the table, and it always asks for the rows of the signed-in user.
+
 ## Before the presentation
 
 - The free app sleeps when nobody visits it. Open the link 10 minutes before.
