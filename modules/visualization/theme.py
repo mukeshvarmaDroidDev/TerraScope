@@ -217,9 +217,11 @@ def use_full_screen(has_result: bool = False) -> None:
     st.html(f"<style>.stApp {{ --dock: {'15.2rem' if has_result else '7.6rem'}; }}</style>" + """<style>
       .stMainBlockContainer { max-width: none; padding: 3.75rem 0 0; }
       .stMainBlockContainer > [data-testid="stVerticalBlock"] { gap: 0; }
-      .st-key-dock { background: #0b0f13; border-top: 1px solid #222b34; padding: 0.9rem 1.4rem; gap: 0.9rem; min-height: var(--dock); }
+      .st-key-dock { background: #0b0f13; border-top: 1px solid #222b34; padding: 0.9rem 1.4rem; gap: 0.9rem; min-height: calc(var(--dock) + var(--badge, 0rem)); }
+      .stApp .st-key-dock { padding-bottom: calc(0.9rem + var(--badge, 0rem)); }
       .st-key-dock [data-testid="stWidgetLabel"] p { font-size: 0.85rem; color: #a9b4bd; }
       .st-key-dock [role="radiogroup"] { display: grid; grid-template-columns: auto auto; gap: 0.1rem 1rem; }
+      .st-key-dock [role="radiogroup"]:has(> :nth-child(3):last-child) { grid-template-columns: auto; }  /* three choices: one below the other */
       .st-key-dock [role="radiogroup"] p, .st-key-dock button p { white-space: nowrap; }
       @media (min-width: 769px) and (max-width: 1400px) {  /* smaller text, so nothing is cut off */
         .st-key-dock { padding-left: 1rem; padding-right: 1rem; }
@@ -253,7 +255,7 @@ def use_full_screen(has_result: bool = False) -> None:
       .ts-bar i { min-width: 3px; }
       .ts-bar-names { display: flex; flex-wrap: wrap; gap: 0.2rem 1.3rem; margin: 0; font-size: 0.93rem; }
       .ts-bar-names b { margin-left: 0.35rem; }
-      .st-key-progress { position: fixed; z-index: 999; left: 50%; bottom: calc(var(--dock) + 1.5rem); transform: translateX(-50%); width: min(440px, 92vw); background: #0b0f13; border-radius: 8px; box-shadow: 0 12px 50px #000c; }
+      .st-key-progress { position: fixed; z-index: 999; left: 50%; bottom: calc(var(--dock) + var(--badge, 0rem) + 1.5rem); transform: translateX(-50%); width: min(440px, 92vw); background: #0b0f13; border-radius: 8px; box-shadow: 0 12px 50px #000c; }
       .st-key-results { max-width: 1240px; margin: 0 auto; padding: 3rem 1.5rem 4rem; scroll-margin-top: 4rem; }
       .st-key-results h2 { scroll-margin-top: 5rem; }
       @media (max-width: 768px) { .st-key-dock { padding: 1rem; } .ts-numbers { flex-wrap: wrap; gap: 0.6rem 1.4rem; } }

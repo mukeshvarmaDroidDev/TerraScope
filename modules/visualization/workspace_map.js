@@ -77,6 +77,8 @@ async function build(root) {
   L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   root.map = map;
+  // inside the frame of Streamlit's website, a badge covers the bottom right corner: keep the buttons above it
+  if (window.self !== window.top) document.querySelector(".stApp")?.style.setProperty("--badge", "2.6rem");
   new ResizeObserver(() => map.invalidateSize({ animate: false })).observe(root);
   map.createPane("change").style.zIndex = 420;
   map.createPane("names").style.zIndex = 430;
