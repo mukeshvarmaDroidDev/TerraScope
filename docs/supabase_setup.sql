@@ -1,4 +1,4 @@
--- Run this once in Supabase: SQL Editor > New query > paste > Run.
+-- Run this in Supabase: SQL Editor > New query > paste > Run. Running it again does no harm.
 create table if not exists public.analyses (
   id uuid primary key default gen_random_uuid(),
   user_id text not null,
@@ -18,7 +18,21 @@ create table if not exists public.analyses (
   unique (user_id, code)
 );
 
--- Nobody can read the table from a browser. Only our server has the secret key.
+create table if not exists public.recent_areas (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null,
+  code text not null,
+  created_at timestamptz not null default now(),
+  geometry jsonb not null,
+  area_ha double precision not null,
+  unique (user_id, code)
+);
+
+-- Nobody can read the tables from a browser. Only our server has the secret key.
 alter table public.analyses enable row level security;
 revoke all on public.analyses from anon, authenticated;
 grant select, insert, update, delete on public.analyses to service_role;
+
+alter table public.recent_areas enable row level security;
+revoke all on public.recent_areas from anon, authenticated;
+grant select, insert, update, delete on public.recent_areas to service_role;

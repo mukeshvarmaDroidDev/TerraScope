@@ -72,7 +72,7 @@ server_metadata_url = "https://accounts.google.com/.well-known/openid-configurat
 
 To switch it off, delete these lines and reboot. **Never put these keys in Git or in a chat.**
 
-What we save: Google's number for the account, the area, the dates and the hectares. We do not save names, emails, passwords or images. Only our server can read the table, and it always asks for the rows of the signed-in user.
+What we save: Google's number for the account, each area the user draws or analyses, the dates and the hectares. We do not save names, emails, passwords or images. Only our server can read the table, and it always asks for the rows of the signed-in user.
 
 ## Before the presentation
 

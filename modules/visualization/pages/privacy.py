@@ -14,7 +14,7 @@ short time so that the app is fast. They are not linked to you.
 Google tells us your account number, name, email address and profile picture address. We never see your password.
 
 - **We show** your name and email on the page "My analyses". We do not save them in our database.
-- **We save** your account number, the areas you analyse, the dates, and the measured results. We need them to show you your own list.
+- **We save** your account number, the areas you draw or analyse, the dates, and the measured results. We need them to show you your own list.
 - **We use** this data only for that list. We do not sell it, share it for advertising, or use it to train AI models.
 - A cookie in your browser keeps you signed in. "Sign out" removes it.
 
@@ -26,7 +26,7 @@ Google tells us your account number, name, email address and profile picture add
 These services can see technical data such as your internet address. They have their own privacy rules.
 
 ## Delete your data
-Open "My analyses". You can delete one result, or everything with "Delete all my data". Saved results stay until you delete them.
+Open "My analyses". You can delete one result, or everything with "Delete all my data". Your entries stay until you delete them.
 You can also remove TerraScope in the [settings of your Google account](https://myaccount.google.com/connections).
 
 ## Questions

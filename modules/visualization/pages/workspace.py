@@ -130,6 +130,9 @@ def on_area() -> None:
     """The user drew, changed or cleared the area on the map."""
     st.session_state["aoi"] = sent_by_map("aoi")
     st.session_state.pop("analysis", None)  # an old result does not belong to the new area
+    user = accounts.current_user()
+    if user and st.session_state["aoi"]:
+        accounts.remember_area_later(user, st.session_state["aoi"], imagery.area_details(st.session_state["aoi"])["area_ha"])
 
 
 def on_search() -> None:
