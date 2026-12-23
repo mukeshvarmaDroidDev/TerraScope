@@ -35,6 +35,16 @@ st.markdown("""
 - Accuracy is shown only when a person has checked real points.
 """)
 
+st.header("What comes next", anchor=False)
+st.markdown("""
+These are plans. They are not part of the app today.
+- **Measured accuracy:** people label points in several places
+- **More satellites:** radar (Sentinel-1, NISAR) to see through clouds, and Landsat for images since 1984
+- **A trained model** that separates buildings from bare soil
+- **Alerts** when a month is far below normal
+- **Telugu and Hindi**
+""")
+
 st.header("Project status", anchor=False)
 st.markdown("Which team modules are connected. Placeholders let the app run, but their output is not real.")
 rows = []

@@ -114,7 +114,7 @@ function createViewer(root) {
     return layer;
   };
   const pictureLayer = (url, when) => {         // some pictures are still being made: ask again until they exist
-    const layer = L.imageOverlay(url, area.pictures.bounds, { pane: when, attribution: "Images: Sentinel-2 (Copernicus)" });
+    const layer = L.imageOverlay(url, area.pictures.bounds, { pane: when, attribution: area.demo ? "Drawn test pattern" : "Images: Sentinel-2 (Copernicus)" });
     let tries = 0;
     layer.on("error", () => { if (++tries < 30) setTimeout(() => { if (active.includes(layer)) layer.setUrl(`${url}?try=${tries}`); }, 700); });
     return layer.addTo(map);
@@ -193,7 +193,8 @@ function createViewer(root) {
       const [, title, colors, low, high] = VIEWS[view];
       if (colors) find(".tsv-legend").innerHTML = `<span>${title}</span><small>${low}</small><i style="background:linear-gradient(90deg,${colors})"></i><small>${high}</small>`;
     }
-    find(".tsv-about").textContent = source === "measured"
+    find(".tsv-about").textContent = area.demo ? "A drawn test pattern. These are not satellite images."
+      : source === "measured"
       ? `Measured images: Sentinel-2, one pixel is 10 m. ${view === "natural" ? "Colours are matched for viewing; the analysis uses the original values." : ""}`
       : "Sharp photos are for looking only. The change is measured on Sentinel-2, so dates can differ a little.";
   };
