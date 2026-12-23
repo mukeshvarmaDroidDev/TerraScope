@@ -9,6 +9,7 @@ Newest first.
 - "Prepared area" and "Study areas" are hidden when there are none, for example online
 - The practice window no longer says that its images come from Sentinel-2
 - These changes are only for the display. No measurement changed
+- Future scope added to the README, the About page and the judge questions
 
 ## 23 December 2026: new logo
 

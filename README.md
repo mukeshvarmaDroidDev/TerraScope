@@ -151,3 +151,16 @@ monthly satellite measurements -> forecast -> test on hidden months -> Forecast 
 - Environmental indicators are estimates, not field measurements.
 - Without hand-labelled points, the accuracy is unknown and shown as "Not validated".
 - The forecast only continues the past. It does not know plans, laws, fires or floods.
+
+## Future scope
+
+These are plans. None of them is part of the app today. Each step removes one of the limits above.
+
+| Today | Next step | What it gives |
+|---|---|---|
+| Accuracy is not measured | People label about 100 points in several places | A real percentage for each category |
+| Bare soil looks like buildings | Train a model with those labelled points | More reliable urban expansion |
+| Clouds hide the land in the monsoon | Add radar satellites: Sentinel-1 and NISAR (NASA and ISRO) | They see through clouds, day and night |
+| Our images start in 2017 | Add the Landsat satellites (30 m pixels) | More than 40 years of history, since 1984 |
+| You must open the app to notice a change | Check chosen areas every month by itself | An alert when a month is far below normal |
+| The app is only in English | Add Telugu and Hindi | Useful for village and district offices |

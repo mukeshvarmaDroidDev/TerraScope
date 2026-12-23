@@ -57,7 +57,13 @@ Yes, Sentinel-2 covers almost all land. We tested mainly around Visakhapatnam.
 The images and the software are free. Earth Engine is free for non-commercial use.
 
 **What would you do next?**
-Label more areas, train a model for buildings against bare soil, and send an alert when a month is far below normal.
+First we measure our accuracy with labelled points. Then we use those points to train a model for buildings against bare soil. After that we add more satellites, monthly alerts, and Telugu and Hindi. The full list is in the README under "Future scope".
+
+**Why would you add more satellites?**
+Each one solves a different problem. Radar satellites (Sentinel-1, and NISAR from NASA and ISRO) see through clouds and at night, so the monsoon months are no longer empty. Landsat has images since 1984, so we could show more than 40 years.
+
+**Why do you not use them already?**
+Radar pictures look very different from normal pictures, so they need their own rules and their own test. Landsat pixels are 30 m and ours are 10 m, so the two cannot simply be mixed. We wanted one satellite to work correctly first.
 
 **Who did what?**
 Every member should answer for the part they own. See the table in the README. Say openly that the team used an AI assistant for coding, if the rules of the event ask for it or a judge asks.
