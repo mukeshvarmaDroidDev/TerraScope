@@ -154,3 +154,25 @@ def test_recent_areas_are_private_and_can_be_shown_on_the_map(signed_in):
     next(button for button in app.button if button.label == "Show on map").click().run()
     app.switch_page(f"{PAGES}workspace.py").run()
     assert not app.exception and app.session_state["aoi"] == SHAPE and "analysis" not in app.session_state
+
+
+def test_account_is_shown_on_the_workspace_and_home(database, monkeypatch):
+    monkeypatch.setattr(accounts, "enabled", lambda: True)
+    for user, label in ((None, "Log in / Sign up"), (ANNA, ANNA["name"].split()[0])):
+        monkeypatch.setattr(accounts, "current_user", lambda user=user: user)
+        app = AppTest.from_file(APP, default_timeout=60).run()
+        for page in ("workspace.py", "home.py"):
+            app.switch_page(f"{PAGES}{page}").run()
+            assert not app.exception
+            assert label in [link.proto.label for link in app.get("page_link")]
+
+
+def test_guest_is_invited_once(database, monkeypatch):
+    monkeypatch.setattr(accounts, "enabled", lambda: True)
+    monkeypatch.setattr(accounts, "current_user", lambda: None)
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    app.button(key="welcome_guest").click().run()
+    assert not app.exception and "welcome_guest" not in [button.key for button in app.button]
+    monkeypatch.setattr(accounts, "current_user", lambda: ANNA)
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    assert not app.exception and "welcome_guest" not in [button.key for button in app.button]
