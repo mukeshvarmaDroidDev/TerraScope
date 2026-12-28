@@ -201,8 +201,8 @@ We did not write these. We use them under their licences, with thanks.
 | Website | Streamlit | Apache 2.0 |
 | Map and drawing | Leaflet, Leaflet-Geoman | BSD 2-Clause, MIT |
 | Satellite images | Google Earth Engine Python API | Apache 2.0 |
-| Image files and maps | Rasterio, GeoPandas, pyproj | BSD 3-Clause, BSD 3-Clause, MIT |
-| Calculation | NumPy, pandas, OpenCV | BSD 3-Clause, BSD 3-Clause, Apache 2.0 |
+| Image files and maps | Rasterio, pyproj | BSD 3-Clause, MIT |
+| Calculation | NumPy, pandas | BSD 3-Clause, BSD 3-Clause |
 | Charts and PDF | Plotly, ReportLab, pypdfium2 | MIT, BSD, BSD 3-Clause / Apache 2.0 |
 | Downloads | Requests, certifi | Apache 2.0, MPL 2.0 |
 | Sign-in (optional) | Authlib, HTTPX | BSD 3-Clause |

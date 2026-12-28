@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 26 December 2026: phase 0, safety
+
+- Every library has a fixed version in `requirements.txt`, so an update cannot break the app by surprise
+- Removed OpenCV and GeoPandas. No code used them
+
 ## 23 December 2026: sign-in and saved analyses (optional)
 
 - New page "My analyses": sign in with Google, see saved results, open them again, or delete them. It also lists the areas the user looked at recently. The top bar of every page shows the account, or Log in / Sign up. Guests see a sign-in window after five seconds, once per visit
