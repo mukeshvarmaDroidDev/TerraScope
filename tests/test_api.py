@@ -2,6 +2,7 @@
 from fastapi.testclient import TestClient
 
 from backend.app.main import app
+from modules.integration import imagery
 
 client = TestClient(app)
 CORNERS = [[83.3573, 17.7801], [83.3878, 17.7801], [83.3878, 17.8050], [83.3573, 17.8050]]
@@ -37,3 +38,19 @@ def test_wrong_shapes_are_refused():
 def test_tiny_area_explains_the_problem():
     tiny = [[83.0, 17.0], [83.0001, 17.0], [83.0001, 17.0001], [83.0, 17.0]]
     assert "too small" in measure(tiny).json()["problem"]
+
+
+def test_places_are_found(monkeypatch):
+    town = {"name": "Town", "bounds": [[17.6, 83.1], [17.8, 83.4]]}
+    monkeypatch.setattr(imagery, "search_places", lambda text: (town,))
+    assert client.get("/api/places", params={"q": "Town"}).json() == [town]
+    assert client.get("/api/places", params={"q": "T"}).status_code == 422
+
+
+def test_place_service_failure_is_explained(monkeypatch):
+    def fail(text):
+        raise imagery.ImageryError("The online service did not answer.")
+    monkeypatch.setattr(imagery, "search_places", fail)
+    answer = client.get("/api/places", params={"q": "Town"})
+    assert answer.status_code == 503
+    assert "did not answer" in answer.json()["detail"]

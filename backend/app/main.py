@@ -1,6 +1,6 @@
 """The TerraScope API. Start it with: python -m uvicorn backend.app.main:app --reload"""
 from typing import Literal
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 from config.settings import CLASS_COLORS, CLASSES
 from modules.integration import imagery
@@ -33,3 +33,11 @@ def measure_area(area: Area):
     details = imagery.area_details(area.model_dump())
     return {**details, "pixel_size_m": imagery.pixel_size(details),
             "problem": imagery.area_problem(details)}
+
+@app.get("/api/places")
+def places(q: str = Query(min_length=2, max_length=100)):
+    """Find places by name, or read coordinates such as 17.70, 83.25."""
+    try:
+        return imagery.search_places(q.strip())
+    except imagery.ImageryError as error:
+        raise HTTPException(503, str(error)) from error
