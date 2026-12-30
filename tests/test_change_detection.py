@@ -244,3 +244,14 @@ def test_unreadable_file_and_all_nan_raise_value_error(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError):
         detect_changes(before_nan, after_nan, tmp_path / "out_nan.tif")
+
+
+def test_sea_is_never_urban_expansion(tmp_path: Path) -> None:
+    """Values measured in the sea near Visakhapatnam, where 23% of an area was wrongly urban."""
+    before = {"B02": 0.08, "B03": 0.0747, "B04": 0.05, "B08": 0.0352, "B11": 0.0155}
+    after = {"B02": 0.05, "B03": 0.0411, "B04": 0.02, "B08": 0.0059, "B11": 0.00855}
+    for name, values in (("before", before), ("after", after)):
+        _write_dummy_tif(tmp_path / f"{name}.tif", {band: np.full((20, 20), value) for band, value in values.items()})
+    summary = detect_changes(tmp_path / "before.tif", tmp_path / "after.tif", tmp_path / "map.tif")
+    assert summary["pixel_counts"][0] == 400
+    assert summary["uncertain_pixels"] == 0

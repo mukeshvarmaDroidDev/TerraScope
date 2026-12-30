@@ -350,6 +350,8 @@ def detect_changes(
             & (delta_ndbi >= URBAN_NDBI_DELTA)
             & (after_ndvi <= URBAN_MAX_NDVI)
         )
+        if after_ndwi is not None:  # dark sea has the same NDBI values as buildings
+            urban_spectral_match &= after_ndwi < WATER_NDWI_THRESHOLD
         urban = (
             ~assigned
             & urban_spectral_match
@@ -391,6 +393,8 @@ def detect_changes(
             & (delta_ndvi <= -VEG_LOSS_NDVI_DELTA)
             & (before_ndvi < VEG_BEFORE_MIN_NDVI)
         )
+    if after_ndwi is not None:  # NDVI also moves on open water, which means nothing there
+        uncertain_mask &= after_ndwi < WATER_NDWI_THRESHOLD
     uncertain_pixels = int(np.sum(uncertain_mask))
 
     # Give tiny patches the category of their surroundings. Missing pixels stay missing.
