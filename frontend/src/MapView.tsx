@@ -12,6 +12,8 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Place, Point } from './api'
 
+export type Pictures = { urls: string[]; bounds: [Point, Point] }
+
 setWorkerUrl(workerUrl) // the map prepares its shapes in a background worker
 
 const YELLOW = '#ffd24a'
@@ -37,6 +39,7 @@ type Props = {
   tool: Tool | null // the drawing tool in use, or null when only moving the map
   hasArea: boolean
   place: Place | null // the map moves here when it changes
+  pictures: Pictures | null // satellite photos and changes to lay over the map
   onArea: (corners: Point[]) => void
 }
 
@@ -107,7 +110,7 @@ function createDrawing(map: Map) {
   })
 }
 
-export default function MapView({ tool, hasArea, place, onArea }: Props) {
+export default function MapView({ tool, hasArea, place, pictures, onArea }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const view = useRef<Map | null>(null)
   const [drawing, setDrawing] = useState<TerraDraw | null>(null)
@@ -125,6 +128,7 @@ export default function MapView({ tool, hasArea, place, onArea }: Props) {
     })
     return () => {
       created?.stop()
+      view.current = null
       map.remove()
     }
   }, [])
@@ -142,6 +146,31 @@ export default function MapView({ tool, hasArea, place, onArea }: Props) {
     drawing.setMode(tool ?? 'static')
     drawing.clear()
   }, [drawing, tool, hasArea])
+
+  // Lay the pictures over the map, below the yellow line. The first one is at the bottom.
+  useEffect(() => {
+    const map = view.current
+    if (!drawing || !map || !pictures) return
+    const [[south, west], [north, east]] = pictures.bounds
+    const line = map.getStyle().layers.find((layer) => layer.id.endsWith('polygon-outline'))?.id
+    const names = pictures.urls.map((url, index) => {
+      const name = `picture-${index}`
+      map.addSource(name, {
+        type: 'image',
+        url,
+        coordinates: [[west, north], [east, north], [east, south], [west, south]],
+      })
+      map.addLayer({ id: name, type: 'raster', source: name, paint: { 'raster-fade-duration': 0 } }, line)
+      return name
+    })
+    return () => {
+      if (view.current !== map) return // the whole map is already gone
+      for (const name of names) {
+        map.removeLayer(name)
+        map.removeSource(name)
+      }
+    }
+  }, [drawing, pictures])
 
   // When a shape is finished or adjusted, send its corners to the page.
   useEffect(() => {

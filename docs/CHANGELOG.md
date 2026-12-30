@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 29 December 2026: new website and API (in development)
+
+- New API (FastAPI, folder `backend`) and new website (React, folder `frontend`). The Streamlit app still works as before
+- Search for a place, draw a rectangle or a free shape, and see its size
+- Run analysis: the API works in the background and reports each step. The website shows the before image, the after image and the changes in hectares
+- The detection method did not change. Its accuracy has not been measured yet
+- Running analyses are kept in memory, so they are lost when the API restarts
+
 ## 26 December 2026: phase 0, safety
 
 - Every library has a fixed version in `requirements.txt`, so an update cannot break the app by surprise

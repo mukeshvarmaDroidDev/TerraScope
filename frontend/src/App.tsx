@@ -1,7 +1,9 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { measureArea, searchPlaces } from './api'
-import type { AreaSize, Place, Point } from './api'
+import type { AreaSize, Place, Point, Result } from './api'
+import Analysis from './Analysis'
+import type { View } from './Analysis'
 import MapView from './MapView'
 import type { Tool } from './MapView'
 import './App.css'
@@ -19,6 +21,8 @@ export default function App() {
   const [corners, setCorners] = useState<Point[]>([])
   const [size, setSize] = useState<AreaSize | null>(null)
   const [error, setError] = useState('')
+  const [result, setResult] = useState<Result | null>(null)
+  const [view, setView] = useState<View>('changes')
   const newest = useRef(0) // counts the changes, so a late answer for an old shape is ignored
 
   const changeArea = useCallback(async (next: Point[]) => {
@@ -26,6 +30,8 @@ export default function App() {
     setTool(null)
     setCorners(next)
     setSize(null)
+    setResult(null)
+    setView('changes')
     setError('')
     if (next.length < 3) return
     try {
@@ -63,6 +69,13 @@ export default function App() {
     setTool(next === tool ? null : next)
   }
 
+  const pictures = useMemo(() => {
+    if (!result) return null
+    const photo = view === 'before' ? result.photos.before : result.photos.after
+    const urls = [photo, ...(view === 'changes' ? Object.values(result.fills) : [])]
+    return { bounds: result.bounds, urls: urls.filter((url) => url !== undefined) }
+  }, [result, view])
+
   const hasArea = corners.length > 0
   const help = hasArea
     ? 'Drag the area to move it. To draw it again, choose a tool.'
@@ -70,7 +83,7 @@ export default function App() {
 
   return (
     <main>
-      <MapView tool={tool} hasArea={hasArea} place={place} onArea={changeArea} />
+      <MapView tool={tool} hasArea={hasArea} place={place} pictures={pictures} onArea={changeArea} />
       <section className="panel">
         <h1>TerraScope</h1>
         <form className="search" onSubmit={search}>
@@ -106,8 +119,11 @@ export default function App() {
         )}
         {size?.problem && <p className="error">{size.problem}</p>}
         {error && <p className="error">{error}</p>}
+        {size && !size.problem && (
+          <Analysis key={corners.join()} corners={corners} view={view} onView={setView} onResult={setResult} />
+        )}
         {hasArea && (
-          <button type="button" onClick={() => changeArea([])}>
+          <button className="quiet" type="button" onClick={() => changeArea([])}>
             Clear
           </button>
         )}

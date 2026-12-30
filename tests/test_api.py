@@ -1,7 +1,11 @@
 """Tests for the API. They call it without starting a server."""
+import time
+
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.main import app
+from make_test_data import make_test_data
 from modules.integration import imagery
 
 client = TestClient(app)
@@ -54,3 +58,54 @@ def test_place_service_failure_is_explained(monkeypatch):
     answer = client.get("/api/places", params={"q": "Town"})
     assert answer.status_code == 503
     assert "did not answer" in answer.json()["detail"]
+
+
+def ask(area=CLOSED, before=("2019-01-01", "2019-02-28"), after=("2024-01-01", "2024-02-28")):
+    return client.post("/api/analyses", json={
+        "area": {"type": "Polygon", "coordinates": [area]},
+        "before": {"start": before[0], "end": before[1]}, "after": {"start": after[0], "end": after[1]}})
+
+
+def finish(number):
+    for _ in range(600):
+        answer = client.get(f"/api/analyses/{number}").json()
+        if answer["status"] != "running":
+            return answer
+        time.sleep(0.1)
+    raise AssertionError("The analysis did not finish")
+
+
+def test_analysis_runs_in_the_background(monkeypatch):
+    folder = make_test_data()  # drawn patterns, not satellite images
+    monkeypatch.setattr(imagery, "download_pair", lambda *details: {
+        "before_path": folder / "before_aligned.tif", "after_path": folder / "after_aligned.tif", "details": {}})
+    monkeypatch.setattr(imagery, "get_farmland", lambda *details: folder / "cropland.tif")
+    answer = ask()
+    assert answer.status_code == 202
+    job = finish(answer.json()["id"])
+    assert job["error"] is None
+    result = job["result"]
+    assert [change["id"] for change in result["changes"]] == [1, 2, 3, 4, 5]
+    assert result["total_ha"] == pytest.approx(sum(change["area_ha"] for change in result["changes"]))
+    assert result["total_ha"] > 0
+    assert result["photos"]["after"].startswith("/api/pictures/")
+
+
+def test_failed_download_is_explained(monkeypatch):
+    def fail(*details):
+        raise imagery.ImageryError("No clear images were found.")
+    monkeypatch.setattr(imagery, "download_pair", fail)
+    job = finish(ask().json()["id"])
+    assert (job["status"], job["error"]) == ("failed", "No clear images were found.")
+
+
+def test_wrong_periods_are_refused():
+    assert ask(before=("2024-01-01", "2024-02-28"), after=("2019-01-01", "2019-02-28")).status_code == 422
+    assert ask(before=("2010-01-01", "2010-02-28")).status_code == 422
+    assert ask(after=("2024-01-01", "2999-01-01")).status_code == 422
+    assert client.get("/api/analyses/unknown").status_code == 404
+
+
+def test_suggested_periods_are_in_order():
+    found = client.get("/api/analyses/periods").json()
+    assert found["first"] <= found["before"]["start"] < found["before"]["end"] < found["after"]["start"] < found["after"]["end"]
