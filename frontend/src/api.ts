@@ -34,6 +34,7 @@ export type Period = { start: string; end: string }
 export type Periods = { before: Period; after: Period; first: string } // first: the oldest day with images
 
 export type Result = {
+    id: string
     changes: { id: number; name: string; color: string; area_ha: number; percent: number }[]
     total_ha: number
     bounds: [Point, Point] // south-west and north-east, latitude first
@@ -44,7 +45,10 @@ export type Result = {
     limitations: string[]
 }
 
-export type Job = { status: 'running' | 'done' | 'failed'; step: string; error: string | null; result: Result | null }
+export type Kind = 'vegetation_ha' | 'water_ha' | 'built_bare_ha'
+export type History = { source: string; months: ({ month: string } & Record<Kind, number | null>)[] }
+
+type Job<T> = { status: 'running' | 'done' | 'failed'; step: string; error: string | null; result: T | null }
 
 async function read<T>(answer: Response): Promise<T> {
     if (answer.ok) return answer.json()
@@ -53,7 +57,7 @@ async function read<T>(answer: Response): Promise<T> {
 }
 
 export async function suggestedPeriods(): Promise<Periods> {
-    return read(await fetch('/api/analyses/periods'))
+    return read(await fetch('/api/periods'))
 }
 
 export async function startAnalysis(corners: Point[], periods: Periods): Promise<string> {
@@ -69,6 +73,35 @@ export async function startAnalysis(corners: Point[], periods: Periods): Promise
     return (await read<{ id: string }>(answer)).id
 }
 
-export async function readAnalysis(id: string): Promise<Job> {
-    return read(await fetch(`/api/analyses/${id}`))
+export async function startHistory(corners: Point[]): Promise<string> {
+    const answer = await fetch('/api/histories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ area: { type: 'Polygon', coordinates: [[...corners, corners[0]]] } }),
+    })
+    return (await read<{ id: string }>(answer)).id
+}
+
+// Ask every second until the work is finished. Returns null when nobody is waiting any more.
+export async function waitForJob<T>(id: string, onStep: (step: string) => void, open: () => boolean): Promise<T | null> {
+    while (open()) {
+        const job = await read<Job<T>>(await fetch(`/api/jobs/${id}`))
+        if (!open()) return null
+        if (job.status === 'done') return job.result
+        if (job.status === 'failed') throw new Error(job.error ?? 'The work stopped.')
+        onStep(job.step)
+        await new Promise((ready) => setTimeout(ready, 1000))
+    }
+    return null
+}
+
+export async function downloadReport(id: string): Promise<void> {
+    const answer = await fetch(`/api/analyses/${id}/report`)
+    if (!answer.ok) await read(answer) // explains the problem
+    const address = URL.createObjectURL(await answer.blob())
+    const link = document.createElement('a')
+    link.href = address
+    link.download = 'terrascope_report.pdf'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(address), 10_000)
 }

@@ -30,6 +30,10 @@ class Period(BaseModel):
     end: date
 
 
+class HistoryRequest(BaseModel):
+    area: Area
+
+
 class AnalysisRequest(BaseModel):
     area: Area
     before: Period

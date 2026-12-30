@@ -109,6 +109,8 @@ def area_problem(details: dict) -> str | None:
     size = f"{details['width_km']:.1f} x {details['height_km']:.1f} km"
     if min(details["width_km"], details["height_km"]) < MIN_SIDE_KM:
         return f"The area is too small ({size}). Each side needs at least {MIN_SIDE_KM} km."
+    if details["area_ha"] < 1:  # for example a drawn line that never goes around anything
+        return "The shape is too thin. Draw around the area you want to analyse."
     return None
 
 

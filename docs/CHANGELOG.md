@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 30 December 2026: compare, history and report in the new website
+
+- Compare: drag a line over the map to see the image before and after
+- Month by month: a chart of plants, water and other land since 2019
+- Download the PDF report, and show or hide each type of change
+- The area is locked while a result is shown, so moving the map no longer removes the result
+- A drawn line with no area inside is refused with a clear message
+- Results are on the right side of the map. On a phone they are below it
+
 ## 29 December 2026: new website and API (in development)
 
 - New API (FastAPI, folder `backend`) and new website (React, folder `frontend`). The Streamlit app still works as before

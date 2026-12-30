@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { measureArea, searchPlaces } from './api'
 import type { AreaSize, Place, Point, Result } from './api'
-import Analysis from './Analysis'
+import Analysis, { Results } from './Analysis'
 import type { View } from './Analysis'
 import MapView from './MapView'
 import type { Tool } from './MapView'
@@ -23,6 +23,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [result, setResult] = useState<Result | null>(null)
   const [view, setView] = useState<View>('changes')
+  const [hidden, setHidden] = useState<number[]>([])
   const newest = useRef(0) // counts the changes, so a late answer for an old shape is ignored
 
   const changeArea = useCallback(async (next: Point[]) => {
@@ -32,6 +33,7 @@ export default function App() {
     setSize(null)
     setResult(null)
     setView('changes')
+    setHidden([])
     setError('')
     if (next.length < 3) return
     try {
@@ -72,18 +74,25 @@ export default function App() {
   const pictures = useMemo(() => {
     if (!result) return null
     const photo = view === 'before' ? result.photos.before : result.photos.after
-    const urls = [photo, ...(view === 'changes' ? Object.values(result.fills) : [])]
-    return { bounds: result.bounds, urls: urls.filter((url) => url !== undefined) }
-  }, [result, view])
+    const shown = result.changes.filter((change) => view === 'changes' && !hidden.includes(change.id))
+    const urls = [photo, ...shown.map((change) => result.fills[change.id])]
+    return {
+      bounds: result.bounds,
+      urls: urls.filter((url) => url !== undefined),
+      compare: view === 'compare' ? result.photos.before : undefined,
+    }
+  }, [result, view, hidden])
 
   const hasArea = corners.length > 0
-  const help = hasArea
+  const help = result
+    ? 'Choose a tool to analyse another area.'
+    : hasArea
     ? 'Drag the area to move it. To draw it again, choose a tool.'
     : (TOOLS.find((item) => item.id === tool)?.help ?? 'Find your place, then choose how to draw.')
 
   return (
     <main>
-      <MapView tool={tool} hasArea={hasArea} place={place} pictures={pictures} onArea={changeArea} />
+      <MapView tool={tool} corners={corners} place={place} pictures={pictures} onArea={changeArea} />
       <section className="panel">
         <h1>TerraScope</h1>
         <form className="search" onSubmit={search}>
@@ -120,7 +129,7 @@ export default function App() {
         {size?.problem && <p className="error">{size.problem}</p>}
         {error && <p className="error">{error}</p>}
         {size && !size.problem && (
-          <Analysis key={corners.join()} corners={corners} view={view} onView={setView} onResult={setResult} />
+          <Analysis key={corners.join()} corners={corners} onResult={setResult} />
         )}
         {hasArea && (
           <button className="quiet" type="button" onClick={() => changeArea([])}>
@@ -128,6 +137,17 @@ export default function App() {
           </button>
         )}
       </section>
+      {result && (
+        <Results
+          key={result.id}
+          corners={corners}
+          result={result}
+          view={view}
+          hidden={hidden}
+          onView={setView}
+          onHidden={setHidden}
+        />
+      )}
     </main>
   )
 }

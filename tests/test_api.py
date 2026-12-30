@@ -68,7 +68,7 @@ def ask(area=CLOSED, before=("2019-01-01", "2019-02-28"), after=("2024-01-01", "
 
 def finish(number):
     for _ in range(600):
-        answer = client.get(f"/api/analyses/{number}").json()
+        answer = client.get(f"/api/jobs/{number}").json()
         if answer["status"] != "running":
             return answer
         time.sleep(0.1)
@@ -89,6 +89,9 @@ def test_analysis_runs_in_the_background(monkeypatch):
     assert result["total_ha"] == pytest.approx(sum(change["area_ha"] for change in result["changes"]))
     assert result["total_ha"] > 0
     assert result["photos"]["after"].startswith("/api/pictures/")
+    report = client.get(f"/api/analyses/{result['id']}/report")
+    assert report.headers["content-type"] == "application/pdf"
+    assert report.content.startswith(b"%PDF")
 
 
 def test_failed_download_is_explained(monkeypatch):
@@ -103,9 +106,27 @@ def test_wrong_periods_are_refused():
     assert ask(before=("2024-01-01", "2024-02-28"), after=("2019-01-01", "2019-02-28")).status_code == 422
     assert ask(before=("2010-01-01", "2010-02-28")).status_code == 422
     assert ask(after=("2024-01-01", "2999-01-01")).status_code == 422
-    assert client.get("/api/analyses/unknown").status_code == 404
+    assert client.get("/api/jobs/unknown").status_code == 404
 
 
 def test_suggested_periods_are_in_order():
-    found = client.get("/api/analyses/periods").json()
+    found = client.get("/api/periods").json()
     assert found["first"] <= found["before"]["start"] < found["before"]["end"] < found["after"]["start"] < found["after"]["end"]
+
+
+def test_history_lists_every_month(monkeypatch):
+    row = {"month": "2019-01", "vegetation_ha": 5.0, "water_ha": None, "built_bare_ha": 2.0, "rain_mm": None}
+    monkeypatch.setattr(imagery, "get_history", lambda *details: {"rows": [row], "source": "Test", "saved": True})
+    answer = client.post("/api/histories", json={"area": {"type": "Polygon", "coordinates": [CLOSED]}})
+    job = finish(answer.json()["id"])
+    assert job["result"]["months"] == [
+        {"month": "2019-01", "vegetation_ha": 5.0, "water_ha": None, "built_bare_ha": 2.0}]
+
+
+def test_unknown_report_is_refused():
+    assert client.get("/api/analyses/unknown/report").status_code == 404
+
+
+def test_a_drawn_line_is_not_an_area():
+    line = [[83.0, 17.0], [83.05, 17.05], [83.02, 17.02], [83.0, 17.0]]
+    assert "too thin" in measure(line).json()["problem"]

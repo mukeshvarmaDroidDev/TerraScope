@@ -11,8 +11,13 @@ import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Place, Point } from './api'
+import Compare from './Compare'
 
-export type Pictures = { urls: string[]; bounds: [Point, Point] }
+export type Pictures = {
+  urls: string[]
+  bounds: [Point, Point]
+  compare?: string // the earlier photo, when both photos are compared
+}
 
 setWorkerUrl(workerUrl) // the map prepares its shapes in a background worker
 
@@ -37,7 +42,7 @@ export type Tool = 'rectangle' | 'freehand'
 
 type Props = {
   tool: Tool | null // the drawing tool in use, or null when only moving the map
-  hasArea: boolean
+  corners: Point[] // the finished area, or nothing
   place: Place | null // the map moves here when it changes
   pictures: Pictures | null // satellite photos and changes to lay over the map
   onArea: (corners: Point[]) => void
@@ -110,21 +115,25 @@ function createDrawing(map: Map) {
   })
 }
 
-export default function MapView({ tool, hasArea, place, pictures, onArea }: Props) {
+export default function MapView({ tool, corners, place, pictures, onArea }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const view = useRef<Map | null>(null)
   const [drawing, setDrawing] = useState<TerraDraw | null>(null)
+  const [ready, setReady] = useState<Map | null>(null)
+  const hasArea = corners.length > 0
+  const bounds = pictures?.bounds
 
   // Create the map once, and remove it when the page closes.
   useEffect(() => {
     const map = new Map({ container: box.current!, style: STYLE, center: [83.37, 17.79], zoom: 12 })
     view.current = map
-    map.addControl(new NavigationControl())
+    map.addControl(new NavigationControl(), 'bottom-right')
     let created: TerraDraw | null = null
     map.once('style.load', () => {
       created = createDrawing(map)
       created.start()
       setDrawing(created)
+      setReady(map)
     })
     return () => {
       created?.stop()
@@ -146,6 +155,21 @@ export default function MapView({ tool, hasArea, place, pictures, onArea }: Prop
     drawing.setMode(tool ?? 'static')
     drawing.clear()
   }, [drawing, tool, hasArea])
+
+  // A result belongs to this exact area, so lock the area and bring it into view between the panels.
+  useEffect(() => {
+    if (!drawing || !bounds) return
+    const [[south, west], [north, east]] = bounds
+    drawing.setMode('static')
+    const side = window.innerWidth > 1000 ? 400 : 20
+    view.current?.fitBounds([west, south, east, north], { padding: { top: 40, bottom: 40, left: side, right: side } })
+    return () => {
+      const shape = drawing.enabled ? drawing.getSnapshot()[0] : undefined
+      if (!shape?.id) return
+      drawing.setMode('select')
+      drawing.selectFeature(shape.id)
+    }
+  }, [drawing, bounds])
 
   // Lay the pictures over the map, below the yellow line. The first one is at the bottom.
   useEffect(() => {
@@ -191,5 +215,12 @@ export default function MapView({ tool, hasArea, place, pictures, onArea }: Prop
     return () => drawing.off('finish', finished)
   }, [drawing, onArea])
 
-  return <div ref={box} className="map" />
+  return (
+    <div className="stage">
+      <div ref={box} className="map" />
+      {ready && pictures?.compare && (
+        <Compare main={ready} photo={pictures.compare} bounds={pictures.bounds} corners={corners} />
+      )}
+    </div>
+  )
 }

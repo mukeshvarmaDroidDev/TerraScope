@@ -1,20 +1,22 @@
-"""Runs an analysis in the background, so the website never has to wait for one long answer."""
+"""Runs long work in the background, so the website never has to wait for one long answer."""
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 
-from backend.app.models import FIRST_IMAGE, AnalysisRequest
+from backend.app.models import FIRST_IMAGE, AnalysisRequest, HistoryRequest
 from config import settings
 from modules.integration import imagery
 from modules.integration.pipeline import PipelineError, run_pipeline
+from modules.reporting.report_generator import create_report
 from modules.visualization.images import area_pictures
 
-router = APIRouter(prefix="/api/analyses")
-workers = ThreadPoolExecutor(2)  # at most two analyses at the same time
+router = APIRouter(prefix="/api")
+workers = ThreadPoolExecutor(2)  # at most two long tasks at the same time
 jobs: dict[str, dict] = {}       # kept in memory until the API stops
+reports: dict[str, tuple] = {}   # what the PDF report of an analysis needs
 KEEP_JOBS = 50
 
 
@@ -23,7 +25,19 @@ def web(path: str) -> str:
     return path.replace("app/static/generated", "/api/pictures")
 
 
-def analyse(request: AnalysisRequest, on_step) -> dict:
+def report_context(request: AnalysisRequest, details: dict) -> dict:
+    """The facts about this analysis that are printed in the PDF report."""
+    west, south, east, north = imagery.area_details(request.area.model_dump())["bbox"]
+    label = lambda period: f"{period.start:%d %b %Y} to {period.end:%d %b %Y}"
+    return {"area_name": f"Area near {(south + north) / 2:.4f}, {(west + east) / 2:.4f}",
+            "source": f"Sentinel-2 L2A, {imagery.OPEN_ARCHIVE}",
+            "before_label": label(request.before), "after_label": label(request.after),
+            "years": (request.after.start - request.before.start).days / 365.25,
+            "metadata": {"Download": details}, "is_practice": False,
+            "starts": (request.before.start, request.after.start)}
+
+
+def analyse(number: str, request: AnalysisRequest, on_step) -> dict:
     """Download both images, find the changes and make the map pictures."""
     area = request.area.model_dump()
     on_step("Getting the satellite images")
@@ -39,7 +53,9 @@ def analyse(request: AnalysisRequest, on_step) -> dict:
     on_step("Drawing the map")
     prepared = result["prepared"]
     pictures = area_pictures(prepared["before_path"], prepared["after_path"], result["changes"]["change_map_path"])
+    reports[number] = result, report_context(request, images["details"])
     return {
+        "id": number,
         "changes": [{"id": number, "name": settings.CLASSES[number], "color": settings.CLASS_COLORS[number],
                      "area_ha": numbers["area_ha"][number], "percent": numbers["percent"][number]}
                     for number in settings.CHANGE_CLASS_IDS],
@@ -54,15 +70,40 @@ def analyse(request: AnalysisRequest, on_step) -> dict:
     }
 
 
-def work(job: dict, request: AnalysisRequest) -> None:
+def measure_months(number: str, request: HistoryRequest, on_step) -> dict:
+    """The size of plants, water and other land in every month since 2019."""
+    on_step("Looking for all satellite images since 2019")
+    found = imagery.get_history(request.area.model_dump(), settings.PROCESSED_DIR,
+                                lambda done, total: on_step(f"Measuring month {done} of {total}"))
+    kinds = ("vegetation_ha", "water_ha", "built_bare_ha")
+    return {"source": found["source"],
+            "months": [{"month": row["month"], **{kind: row[kind] for kind in kinds}} for row in found["rows"]]}
+
+
+def work(task, number: str, request) -> None:
+    job = jobs[number]
     try:
-        result = analyse(request, lambda step: job.update(step=step))
+        result = task(number, request, lambda step: job.update(step=step))
         job.update(status="done", result=result)
     except (imagery.ImageryError, PipelineError) as error:
         job.update(status="failed", error=str(error))
     except Exception:
-        logging.exception("An analysis stopped")
-        job.update(status="failed", error="Something went wrong during the analysis. Please try again.")
+        logging.exception("A long task stopped")
+        job.update(status="failed", error="Something went wrong. Please try again.")
+
+
+def start(task, request) -> dict:
+    problem = imagery.area_problem(imagery.area_details(request.area.model_dump()))
+    if problem:
+        raise HTTPException(422, problem)
+    while len(jobs) >= KEEP_JOBS:  # forget the oldest one
+        oldest = next(iter(jobs))
+        jobs.pop(oldest)
+        reports.pop(oldest, None)
+    number = uuid4().hex
+    jobs[number] = {"status": "running", "step": "Waiting to start", "error": None, "result": None}
+    workers.submit(work, task, number, request)
+    return {"id": number}
 
 
 @router.get("/periods")
@@ -72,21 +113,26 @@ def suggested_periods():
             "before": {"start": before[0], "end": before[1]}, "after": {"start": after[0], "end": after[1]}}
 
 
-@router.post("", status_code=202)
+@router.post("/analyses", status_code=202)
 def start_analysis(request: AnalysisRequest):
-    problem = imagery.area_problem(imagery.area_details(request.area.model_dump()))
-    if problem:
-        raise HTTPException(422, problem)
-    while len(jobs) >= KEEP_JOBS:
-        jobs.pop(next(iter(jobs)))  # forget the oldest one
-    number = uuid4().hex
-    jobs[number] = {"status": "running", "step": "Waiting to start", "error": None, "result": None}
-    workers.submit(work, jobs[number], request)
-    return {"id": number}
+    return start(analyse, request)
 
 
-@router.get("/{number}")
-def read_analysis(number: str):
+@router.post("/histories", status_code=202)
+def start_history(request: HistoryRequest):
+    return start(measure_months, request)
+
+
+@router.get("/jobs/{number}")
+def read_job(number: str):
     if number not in jobs:
-        raise HTTPException(404, "This analysis is no longer available. Please run it again.")
+        raise HTTPException(404, "This result is no longer available. Please run it again.")
     return jobs[number]
+
+
+@router.get("/analyses/{number}/report")
+def download_report(number: str):
+    if number not in reports:
+        raise HTTPException(404, "This result is no longer available. Please run it again.")
+    return Response(create_report(*reports[number]), media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="terrascope_report.pdf"'})
