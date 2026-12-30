@@ -56,6 +56,8 @@ def analyse(number: str, request: AnalysisRequest, on_step) -> dict:
     reports[number] = result, report_context(request, images["details"])
     return {
         "id": number,
+        "before": request.before.model_dump(mode="json"),
+        "after": request.after.model_dump(mode="json"),
         "changes": [{"id": number, "name": settings.CLASSES[number], "color": settings.CLASS_COLORS[number],
                      "area_ha": numbers["area_ha"][number], "percent": numbers["percent"][number]}
                     for number in settings.CHANGE_CLASS_IDS],

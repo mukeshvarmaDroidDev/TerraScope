@@ -88,6 +88,7 @@ def test_analysis_runs_in_the_background(monkeypatch):
     assert [change["id"] for change in result["changes"]] == [1, 2, 3, 4, 5]
     assert result["total_ha"] == pytest.approx(sum(change["area_ha"] for change in result["changes"]))
     assert result["total_ha"] > 0
+    assert result["before"] == {"start": "2019-01-01", "end": "2019-02-28"}
     assert result["photos"]["after"].startswith("/api/pictures/")
     report = client.get(f"/api/analyses/{result['id']}/report")
     assert report.headers["content-type"] == "application/pdf"

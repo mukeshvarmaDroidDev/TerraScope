@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { downloadReport, startAnalysis, suggestedPeriods, waitForJob } from './api'
-import type { Periods, Point, Result } from './api'
+import type { Dates, Periods, Point, Result } from './api'
 import History from './History'
 
 export type View = 'before' | 'after' | 'compare' | 'changes'
@@ -14,10 +15,11 @@ const VIEWS: { id: View; name: string }[] = [
 
 type Props = {
   corners: Point[]
+  dates: Dates | null // the dates of a saved place, or null for the suggested ones
   onResult: (result: Result | null) => void
 }
 
-export default function Analysis({ corners, onResult }: Props) {
+export default function Analysis({ corners, dates, onResult }: Props) {
   const [periods, setPeriods] = useState<Periods | null>(null)
   const [step, setStep] = useState('')
   const [error, setError] = useState('')
@@ -26,12 +28,12 @@ export default function Analysis({ corners, onResult }: Props) {
   useEffect(() => {
     open.current = true
     suggestedPeriods()
-      .then((found) => open.current && setPeriods(found))
+      .then((found) => open.current && setPeriods({ ...found, ...dates }))
       .catch(() => open.current && setError('The dates could not be loaded. Is the API running?'))
     return () => {
       open.current = false
     }
-  }, [])
+  }, [dates])
 
   function changeDay(when: 'before' | 'after', side: 'start' | 'end', day: string) {
     setPeriods((old) => old && { ...old, [when]: { ...old[when], [side]: day } })
@@ -95,9 +97,10 @@ type ResultsProps = {
   hidden: number[] // the kinds of change that are switched off
   onView: (view: View) => void
   onHidden: (hidden: number[]) => void
+  children: ReactNode // the part for saving this place
 }
 
-export function Results({ corners, result, view, hidden, onView, onHidden }: ResultsProps) {
+export function Results({ corners, result, view, hidden, onView, onHidden, children }: ResultsProps) {
   const [note, setNote] = useState('')
   const largest = Math.max(...result.changes.map((change) => change.area_ha), 0.01)
 
@@ -147,6 +150,7 @@ export function Results({ corners, result, view, hidden, onView, onHidden }: Res
         Download PDF report
       </button>
       {note && <p role="status">{note}</p>}
+      {children}
       <details>
         <summary>Images and limits</summary>
         <p>

@@ -10,6 +10,7 @@ Newest first.
 - The area is locked while a result is shown, so moving the map no longer removes the result
 - A drawn line with no area inside is refused with a clear message
 - Results are on the right side of the map. On a phone they are below it
+- Log in with Google, save a place and open it again. The new table `saved_places` lets everybody see only their own places
 
 ## 29 December 2026: new website and API (in development)
 

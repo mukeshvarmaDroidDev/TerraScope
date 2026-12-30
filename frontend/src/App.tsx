@@ -1,9 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { measureArea, searchPlaces } from './api'
-import type { AreaSize, Place, Point, Result } from './api'
+import type { AreaSize, Dates, Place, Point, Result } from './api'
 import Analysis, { Results } from './Analysis'
 import type { View } from './Analysis'
+import Account, { SavePlace } from './Account'
+import { signIn, useUser } from './database'
 import MapView from './MapView'
 import type { Tool } from './MapView'
 import './App.css'
@@ -13,7 +15,13 @@ const TOOLS: { id: Tool; name: string; help: string }[] = [
   { id: 'freehand', name: 'Free shape', help: 'Press on the map, draw around your area and let go.' },
 ]
 
+const WAITING = 'terrascope-area' // keeps the area in this tab while the user signs in
+
 export default function App() {
+  const user = useUser()
+  const [saved, setSaved] = useState(0)
+  const [opened, setOpened] = useState<Point[] | null>(null)
+  const [dates, setDates] = useState<Dates | null>(null)
   const [place, setPlace] = useState<Place | null>(null)
   const [found, setFound] = useState<Place[]>([])
   const [searchNote, setSearchNote] = useState('')
@@ -44,6 +52,30 @@ export default function App() {
     }
   }, [])
 
+  // Show an area that was not drawn just now: a saved place, or the area from before the sign-in.
+  const openArea = useCallback(
+    (next: Point[], nextDates: Dates) => {
+      changeArea(next)
+      setDates(nextDates)
+      setOpened([...next])
+    },
+    [changeArea],
+  )
+
+  useEffect(() => {
+    const waiting = sessionStorage.getItem(WAITING)
+    sessionStorage.removeItem(WAITING)
+    if (!waiting) return
+    const { corners: next, before, after } = JSON.parse(waiting)
+    // oxlint-disable-next-line react/set-state-in-effect -- runs once, after coming back from the sign-in page
+    openArea(next, { before, after })
+  }, [openArea])
+
+  function signInAndReturn() {
+    if (result) sessionStorage.setItem(WAITING, JSON.stringify({ corners, before: result.before, after: result.after }))
+    signIn().catch((problem: Error) => setError(problem.message))
+  }
+
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const text = String(new FormData(event.currentTarget).get('place')).trim()
@@ -68,6 +100,7 @@ export default function App() {
   // Choosing a tool starts a new area. Choosing it again while drawing cancels it.
   function chooseTool(next: Tool) {
     changeArea([])
+    setDates(null)
     setTool(next === tool ? null : next)
   }
 
@@ -92,9 +125,19 @@ export default function App() {
 
   return (
     <main>
-      <MapView tool={tool} corners={corners} place={place} pictures={pictures} onArea={changeArea} />
+      <MapView tool={tool} corners={corners} opened={opened} place={place} pictures={pictures} onArea={changeArea} />
       <section className="panel">
         <h1>TerraScope</h1>
+        <Account
+          user={user}
+          saved={saved}
+          onOpen={(item) =>
+            openArea(item.corners, {
+              before: { start: item.before_start, end: item.before_end },
+              after: { start: item.after_start, end: item.after_end },
+            })
+          }
+        />
         <form className="search" onSubmit={search}>
           <input name="place" aria-label="Place" placeholder="Village, city or 17.70, 83.25" maxLength={100} />
           <button type="submit">Search</button>
@@ -129,7 +172,7 @@ export default function App() {
         {size?.problem && <p className="error">{size.problem}</p>}
         {error && <p className="error">{error}</p>}
         {size && !size.problem && (
-          <Analysis key={corners.join()} corners={corners} onResult={setResult} />
+          <Analysis key={corners.join()} corners={corners} dates={dates} onResult={setResult} />
         )}
         {hasArea && (
           <button className="quiet" type="button" onClick={() => changeArea([])}>
@@ -146,7 +189,16 @@ export default function App() {
           hidden={hidden}
           onView={setView}
           onHidden={setHidden}
-        />
+        >
+          <SavePlace
+            user={user}
+            corners={corners}
+            areaHa={size?.area_ha ?? 0}
+            result={result}
+            onSaved={() => setSaved((count) => count + 1)}
+            onSignIn={signInAndReturn}
+          />
+        </Results>
       )}
     </main>
   )

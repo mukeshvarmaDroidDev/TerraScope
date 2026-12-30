@@ -31,10 +31,13 @@ export async function searchPlaces(text: string): Promise<Place[]> {
 }
 
 export type Period = { start: string; end: string }
+export type Dates = { before: Period; after: Period }
 export type Periods = { before: Period; after: Period; first: string } // first: the oldest day with images
 
 export type Result = {
     id: string
+    before: Period
+    after: Period
     changes: { id: number; name: string; color: string; area_ha: number; percent: number }[]
     total_ha: number
     bounds: [Point, Point] // south-west and north-east, latitude first

@@ -43,6 +43,7 @@ export type Tool = 'rectangle' | 'freehand'
 type Props = {
   tool: Tool | null // the drawing tool in use, or null when only moving the map
   corners: Point[] // the finished area, or nothing
+  opened: Point[] | null // an area to show that was not drawn here, such as a saved place
   place: Place | null // the map moves here when it changes
   pictures: Pictures | null // satellite photos and changes to lay over the map
   onArea: (corners: Point[]) => void
@@ -115,7 +116,7 @@ function createDrawing(map: Map) {
   })
 }
 
-export default function MapView({ tool, corners, place, pictures, onArea }: Props) {
+export default function MapView({ tool, corners, opened, place, pictures, onArea }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const view = useRef<Map | null>(null)
   const [drawing, setDrawing] = useState<TerraDraw | null>(null)
@@ -155,6 +156,25 @@ export default function MapView({ tool, corners, place, pictures, onArea }: Prop
     drawing.setMode(tool ?? 'static')
     drawing.clear()
   }, [drawing, tool, hasArea])
+
+  // Put a saved area on the map and move there.
+  useEffect(() => {
+    if (!drawing || !opened) return
+    drawing.clear()
+    const [added] = drawing.addFeatures([
+      {
+        type: 'Feature',
+        geometry: { type: 'Polygon', coordinates: [[...opened, opened[0]]] },
+        properties: { mode: 'freehand' },
+      },
+    ])
+    if (added.id === undefined || !added.valid) return
+    drawing.setMode('select')
+    drawing.selectFeature(added.id)
+    const lons = opened.map(([lon]) => lon)
+    const lats = opened.map(([, lat]) => lat)
+    view.current?.fitBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], { padding: 60 })
+  }, [drawing, opened])
 
   // A result belongs to this exact area, so lock the area and bring it into view between the panels.
   useEffect(() => {

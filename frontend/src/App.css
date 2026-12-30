@@ -46,6 +46,17 @@
 .compare-line:focus { outline: none; }
 .compare-line:focus-visible::after { outline: 3px solid #3fb68a; }
 .panel :is(button, input, summary):focus-visible { outline: 2px solid #ffd24a; outline-offset: 2px; }
+.account { margin-bottom: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid #2a323b; }
+.account p { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.25rem; }
+.account p span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account > .quiet, .results > .quiet { width: 100%; }
+.panel .account ul { max-height: 14rem; margin: 0.5rem 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.account li { display: grid; grid-template-columns: 1fr auto; padding: 0.4rem 0; }
+.account li .note { grid-column: 1 / -1; }
+.panel .link { padding: 0; color: #3fb68a; text-align: left; background: none; }
+.panel .link:hover { text-decoration: underline; }
+.search .error { flex-basis: 100%; margin: 0; }
+.search { flex-wrap: wrap; }
 /* On a small screen the map is on top and the panels follow below it. */
 @media (max-width: 1000px) {
   .stage { bottom: auto; height: 55vh; z-index: 1; }
