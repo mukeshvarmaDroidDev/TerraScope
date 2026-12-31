@@ -35,7 +35,7 @@ URBAN_BLUE_RED_RATIO = 0.65  # Splits practice bare soil (~0.52) from urban (~0.
 AGRI_NDVI_DELTA = 0.20
 VEG_BEFORE_MIN_NDVI = 0.35
 VEG_LOSS_NDVI_DELTA = 0.20
-MIN_FARM_HA = 1.0  # The farmland map marks tiny patches inside cities, which are not farms
+MIN_FARM_HA = 10.0  # The farmland map also marks patches inside cities. Real fields lie together
 MIN_PATCH_PIXELS = 5  # Smaller patches (below 0.05 ha at 10 m) are mostly noise
 
 DEFAULT_THRESHOLDS: dict[str, float] = {
@@ -366,7 +366,7 @@ def detect_changes(
         result[urban] = CODE_URBAN
         assigned |= urban
 
-    # 3. Agricultural change (3) — cropland value 40 only
+    # 3. Different crop stage (3) — cropland value 40 only
     if (
         CODE_AGRI not in skipped
         and cropland_mask is not None

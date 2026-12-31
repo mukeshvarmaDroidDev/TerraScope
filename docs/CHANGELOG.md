@@ -6,7 +6,8 @@ Newest first.
 
 - The new website is online at https://terrascope-5qwx.onrender.com
 - A home page explains what TerraScope does, with a real example that visitors can drag. The map is at `/#map`
-- Farmland patches smaller than 1 ha are ignored, because the farmland map also marks tiny patches inside cities
+- Crops are shown separately and no longer counted as change. In a farming area near Nidadavole, 36% of the land was reported as changed, but the fields were only harvested in one image and growing in the other
+- Farmland patches smaller than 10 ha are ignored, because the farmland map also marks patches inside cities
 - Browsers always ask for the newest page, so visitors do not see an old version after an update
 - One `Dockerfile` builds the website and the API. The online server deletes old image folders and refuses new work when it is busy
 

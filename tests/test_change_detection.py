@@ -261,14 +261,14 @@ def test_tiny_farmland_patches_in_a_city_are_not_farms(tmp_path: Path) -> None:
     green = {"B02": 0.03, "B03": 0.06, "B04": 0.05, "B08": 0.30, "B11": 0.20}
     dry = {"B02": 0.05, "B03": 0.08, "B04": 0.10, "B08": 0.25, "B11": 0.22}
     for name, values in (("before", green), ("after", dry)):
-        _write_dummy_tif(tmp_path / f"{name}.tif", {band: np.full((40, 40), value) for band, value in values.items()})
-    crops = np.zeros((40, 40), dtype=np.uint8)
-    crops[2:7, 2:7] = 40      # 25 pixels: 0.25 ha
-    crops[20:35, 20:35] = 40  # 225 pixels: 2.25 ha
+        _write_dummy_tif(tmp_path / f"{name}.tif", {band: np.full((60, 60), value) for band, value in values.items()})
+    crops = np.zeros((60, 60), dtype=np.uint8)
+    crops[2:17, 2:17] = 40    # 225 pixels: 2.25 ha
+    crops[20:55, 20:55] = 40  # 1225 pixels: 12.25 ha
     with rasterio.open(tmp_path / "before.tif") as src:
         place = {"crs": src.crs, "transform": src.transform}
-    with rasterio.open(tmp_path / "crops.tif", "w", driver="GTiff", height=40, width=40, count=1, dtype="uint8", **place) as dst:
+    with rasterio.open(tmp_path / "crops.tif", "w", driver="GTiff", height=60, width=60, count=1, dtype="uint8", **place) as dst:
         dst.write(crops, 1)
     summary = detect_changes(tmp_path / "before.tif", tmp_path / "after.tif", tmp_path / "map.tif", tmp_path / "crops.tif")
-    assert summary["pixel_counts"][3] == 225
-    assert summary["pixel_counts"][1] == 1600 - 225
+    assert summary["pixel_counts"][3] == 1225
+    assert summary["pixel_counts"][1] == 3600 - 1225

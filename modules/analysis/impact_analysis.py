@@ -12,7 +12,7 @@ from pyproj import CRS, Transformer
 from rasterio.errors import RasterioIOError
 from rasterio.transform import rowcol
 
-from config.settings import CHANGE_CLASS_IDS, CLASSES, NODATA_CLASS
+from config.settings import CLASSES, LASTING_CLASS_IDS, NODATA_CLASS
 
 VALID_CLASS_IDS = [0, 1, 2, 3, 4, 5]
 ALL_CLASS_IDS = sorted(CLASSES.keys())
@@ -80,7 +80,7 @@ def _compute_areas(
         area_ha[code] = float(m2 / 10_000.0)
         percent[code] = float((pixel_counts[code] / valid_pixels) * 100.0)
 
-    total_changed_m2 = float(sum(area_m2[code] for code in CHANGE_CLASS_IDS))
+    total_changed_m2 = float(sum(area_m2[code] for code in LASTING_CLASS_IDS))
     total_changed_ha = float(total_changed_m2 / 10_000.0)
 
     return pixel_counts, area_m2, area_ha, percent, total_changed_m2, total_changed_ha
@@ -88,7 +88,7 @@ def _compute_areas(
 
 def _build_indicators(area_ha: dict[int, float], percent: dict[int, float]) -> list[dict[str, Any]]:
     """Build transparent environmental indicators directly from calculated areas."""
-    total_changed_pct = float(sum(percent[code] for code in CHANGE_CLASS_IDS))
+    total_changed_pct = float(sum(percent[code] for code in LASTING_CLASS_IDS))
     net_water_ha = float(area_ha[4] - area_ha[5])
 
     return [
@@ -108,10 +108,10 @@ def _build_indicators(area_ha: dict[int, float], percent: dict[int, float]) -> l
             "name": "Total changed area",
             "value": round(total_changed_pct, 4),
             "unit": "% of valid area",
-            "explanation": "Sum of changed pixels (codes 1-5) divided by total valid pixels times 100.",
+            "explanation": "Sum of changed pixels (codes 1, 2, 4 and 5) divided by total valid pixels times 100.",
         },
         {
-            "name": "Agricultural change",
+            "name": "Different crop stage",
             "value": round(percent[3], 4),
             "unit": "% of valid area",
             "explanation": "Code 3 pixels divided by total valid pixels (codes 0-5) times 100.",

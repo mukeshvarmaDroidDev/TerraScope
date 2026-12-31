@@ -30,7 +30,7 @@ If code and this file disagree, fix the code or agree on a new version of this f
 | 0 | No change | Valid pixel with no change in a supported category | Transparent |
 | 1 | Vegetation loss | Non-farm vegetation became bare or sparse | `#d1495b` red |
 | 2 | Urban expansion | Other land became buildings or roads | `#7b3fa0` purple |
-| 3 | Agricultural change | Cropland changed to or from another use | `#e0a100` amber |
+| 3 | Different crop stage | Farmland that was greener or less green. Not counted in the total, because crops change every season | `#e0a100` amber |
 | 4 | Water gain | Land became water | `#2a78d6` blue |
 | 5 | Water loss | Water became land | `#0f8f7a` teal |
 | 255 | No data | Not usable on one or both dates (cloud, missing data) | Light grey, labelled "No data" |

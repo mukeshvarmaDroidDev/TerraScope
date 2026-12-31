@@ -4,7 +4,7 @@ import './Home.css'
 const STEPS = [
   { name: 'Find a place', text: 'Search for a village, a city or coordinates, then draw around the land you care about.' },
   { name: 'Choose two dates', text: 'Pick any two periods since 2017. The clearest satellite images are found for you.' },
-  { name: 'See what changed', text: 'Lost plants, new buildings, farmland and water appear on the map, each with its size in hectares.' },
+  { name: 'See what changed', text: 'Lost plants, new buildings and water appear on the map, each with its size in hectares. Crops are shown apart.' },
 ]
 
 const FEATURES = [

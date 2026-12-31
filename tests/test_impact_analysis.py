@@ -51,8 +51,8 @@ def test_synthetic_areas_and_validation(synthetic_data_dir: Path) -> None:
     assert result["area_ha"][3] == pytest.approx(56.0)
     assert result["area_ha"][4] == pytest.approx(32.0)
     assert result["area_ha"][5] == pytest.approx(39.0)
-    assert result["total_changed_ha"] == pytest.approx(287.0)
-    assert result["total_changed_m2"] == pytest.approx(2_870_000.0)
+    assert result["total_changed_ha"] == pytest.approx(231.0)
+    assert result["total_changed_m2"] == pytest.approx(2_310_000.0)
 
     # Plain Python types check
     assert type(result["total_changed_ha"]) is float
@@ -74,7 +74,7 @@ def test_synthetic_areas_and_validation(synthetic_data_dir: Path) -> None:
 def test_no_csv_returns_areas_and_none_validation(synthetic_data_dir: Path) -> None:
     result = analyze_changes(synthetic_data_dir / "change_map.tif", None)
     assert result["validation"] is None
-    assert result["total_changed_ha"] == pytest.approx(287.0)
+    assert result["total_changed_ha"] == pytest.approx(231.0)
     assert len(result["limitations"]) > 0
 
 
@@ -84,7 +84,7 @@ def test_broken_csv_returns_areas_and_none_validation(synthetic_data_dir: Path, 
 
     result = analyze_changes(synthetic_data_dir / "change_map.tif", bad_csv)
     assert result["validation"] is None
-    assert result["total_changed_ha"] == pytest.approx(287.0)
+    assert result["total_changed_ha"] == pytest.approx(231.0)
     assert any("missing required column" in msg.lower() for msg in result["limitations"])
 
 
@@ -97,7 +97,7 @@ def test_points_outside_map_are_skipped(synthetic_data_dir: Path, tmp_path: Path
 
     result = analyze_changes(synthetic_data_dir / "change_map.tif", outside_csv)
     assert result["validation"] is None
-    assert result["total_changed_ha"] == pytest.approx(287.0)
+    assert result["total_changed_ha"] == pytest.approx(231.0)
     assert any("outside" in msg.lower() or "no usable" in msg.lower() for msg in result["limitations"])
 
 

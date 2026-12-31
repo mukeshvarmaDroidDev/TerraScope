@@ -91,7 +91,7 @@ def test_home_page_lists_every_category_and_disappears_after_a_run():
 def test_home_page_labels_the_demo_and_shows_calculated_areas():
     page = html_of(open_page("home"))
     assert "DEMO DATA – NOT REAL-WORLD RESULTS" in page
-    for area in ("90.0 ha", "70.0 ha", "56.0 ha", "32.0 ha", "39.0 ha", "287.0 ha"):
+    for area in ("90.0 ha", "70.0 ha", "56.0 ha", "32.0 ha", "39.0 ha", "231.0 ha"):
         assert area in page
 
 

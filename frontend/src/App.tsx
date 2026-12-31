@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { measureArea, searchPlaces } from './api'
 import type { AreaSize, Dates, Place, Point, Result } from './api'
-import Analysis, { Results } from './Analysis'
+import Analysis, { CROPS, Results } from './Analysis'
 import type { View } from './Analysis'
 import Account, { SavePlace } from './Account'
 import { signIn, useUser } from './database'
@@ -31,7 +31,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [result, setResult] = useState<Result | null>(null)
   const [view, setView] = useState<View>('changes')
-  const [hidden, setHidden] = useState<number[]>([])
+  const [hidden, setHidden] = useState<number[]>([CROPS])
   const newest = useRef(0) // counts the changes, so a late answer for an old shape is ignored
 
   const changeArea = useCallback(async (next: Point[]) => {
@@ -41,7 +41,7 @@ export default function App() {
     setSize(null)
     setResult(null)
     setView('changes')
-    setHidden([])
+    setHidden([CROPS])
     setError('')
     if (next.length < 3) return
     try {

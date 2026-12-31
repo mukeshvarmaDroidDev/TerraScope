@@ -10,7 +10,7 @@ Draw any area on a satellite map, choose two dates, and see what changed on the 
 |---|---|---|
 | ![Rushikonda in 2019](frontend/public/example_before.webp) | ![Rushikonda in 2026](frontend/public/example_after.webp) | ![The changes on the map](docs/images/example_changes.webp) |
 
-Rushikonda, Visakhapatnam. Red: vegetation loss. Purple: urban expansion. Yellow: agricultural change. Blue and green: water gain and loss. Contains modified Copernicus Sentinel data (2019, 2026).
+Rushikonda, Visakhapatnam. Red: vegetation loss. Purple: urban expansion. Blue and green: water gain and loss. Contains modified Copernicus Sentinel data (2019, 2026).
 
 ## What it does
 

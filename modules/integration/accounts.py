@@ -16,6 +16,8 @@ from datetime import datetime, timezone
 import requests
 import streamlit as st
 
+from config.settings import LASTING_CLASS_IDS
+
 LIMITS = {"analyses": 100, "recent_areas": 20}  # the newest entries that are shown
 
 
@@ -62,7 +64,7 @@ def save_analysis(user: dict, name: str, inputs: dict, area_ha: float, analysis:
     """
     periods = [str(day) for period in (inputs["before"], inputs["after"]) for day in period]
     code = hashlib.sha256(json.dumps([inputs["area"], periods], sort_keys=True).encode()).hexdigest()
-    changed = sum(share for number, share in analysis["percent"].items() if number != 0)
+    changed = sum(share for number, share in analysis["percent"].items() if number in LASTING_CLASS_IDS)
     row = {"user_id": user["id"], "code": code, "area_name": name[:80], "geometry": inputs["area"],
            "before_start": periods[0], "before_end": periods[1], "after_start": periods[2], "after_end": periods[3],
            "service": inputs["service"], "area_ha": round(area_ha, 1),
