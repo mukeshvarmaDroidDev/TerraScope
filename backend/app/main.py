@@ -13,6 +13,17 @@ from modules.visualization.images import PICTURE_DIR
 app = FastAPI(title="TerraScope API", version="0.1.0")
 
 app.include_router(analyses.router)
+
+
+@app.middleware("http")
+async def always_newest_page(request, call_next):
+    """Browsers must ask for the page again, or visitors keep an old version after an update."""
+    response = await call_next(request)
+    if response.headers.get("content-type", "").startswith("text/html"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 app.mount("/api/pictures", StaticFiles(directory=PICTURE_DIR, check_dir=False))
 
 

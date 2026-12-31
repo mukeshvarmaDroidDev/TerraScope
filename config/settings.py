@@ -31,6 +31,7 @@ MAX_DISPLAY_SIZE = 1000  # longest image side drawn on screen, in pixels
 LIMITATIONS = [
     "Changes smaller than about 10 m cannot be seen reliably.",
     "Bare soil and buildings look alike, so urban expansion may be too high.",
+    "A small new building on green land can be counted as vegetation loss.",
     "Images from different seasons can show normal crop cycles as change.",
     "The app shows what changed, not why.",
     "Environmental indicators are estimates, not field measurements.",

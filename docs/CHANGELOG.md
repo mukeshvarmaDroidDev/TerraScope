@@ -6,6 +6,8 @@ Newest first.
 
 - The new website is online at https://terrascope-5qwx.onrender.com
 - A home page explains what TerraScope does, with a real example that visitors can drag. The map is at `/#map`
+- Farmland patches smaller than 1 ha are ignored, because the farmland map also marks tiny patches inside cities
+- Browsers always ask for the newest page, so visitors do not see an old version after an update
 - One `Dockerfile` builds the website and the API. The online server deletes old image folders and refuses new work when it is busy
 
 ## 30 December 2026: compare, history and report in the new website

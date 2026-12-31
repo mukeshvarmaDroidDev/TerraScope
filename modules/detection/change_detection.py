@@ -35,6 +35,7 @@ URBAN_BLUE_RED_RATIO = 0.65  # Splits practice bare soil (~0.52) from urban (~0.
 AGRI_NDVI_DELTA = 0.20
 VEG_BEFORE_MIN_NDVI = 0.35
 VEG_LOSS_NDVI_DELTA = 0.20
+MIN_FARM_HA = 1.0  # The farmland map marks tiny patches inside cities, which are not farms
 MIN_PATCH_PIXELS = 5  # Smaller patches (below 0.05 ha at 10 m) are mostly noise
 
 DEFAULT_THRESHOLDS: dict[str, float] = {
@@ -48,6 +49,7 @@ DEFAULT_THRESHOLDS: dict[str, float] = {
     "agri_ndvi_delta": float(AGRI_NDVI_DELTA),
     "veg_before_min_ndvi": float(VEG_BEFORE_MIN_NDVI),
     "veg_loss_ndvi_delta": float(VEG_LOSS_NDVI_DELTA),
+    "min_farm_ha": float(MIN_FARM_HA),
     "min_patch_pixels": float(MIN_PATCH_PIXELS),
 }
 
@@ -306,6 +308,9 @@ def detect_changes(
     cropland_mask: np.ndarray | None = None
     if crop_file is not None and CODE_AGRI not in skipped:
         cropland_mask = _load_cropland_mask(crop_file, crs, transform, height, width)
+        smallest = round(MIN_FARM_HA * 10_000 / abs(transform.a * transform.e))
+        if smallest > 1:
+            cropland_mask &= sieve(cropland_mask.astype(np.uint8), smallest, connectivity=8) == 1
 
     # First-match priority: water (4/5) -> urban (2) -> agriculture (3) -> veg loss (1)
     result = np.full((height, width), CODE_NO_CHANGE, dtype=np.uint8)
