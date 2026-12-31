@@ -16,12 +16,13 @@ CLASSES = {
     0: "No change",
     1: "Vegetation loss",
     2: "Urban expansion",
-    3: "Agricultural change",
+    3: "Different crop stage",
     4: "Water gain",
     5: "Water loss",
     NODATA_CLASS: "No data",
 }
 CHANGE_CLASS_IDS = [1, 2, 3, 4, 5]
+LASTING_CLASS_IDS = [1, 2, 4, 5]  # counted in the total. Crops are planted and harvested every season, so they are not
 CLASS_COLORS = {1: "#d1495b", 2: "#7b3fa0", 3: "#e0a100", 4: "#2a78d6", 5: "#0f8f7a"}
 
 APP_TITLE = "TerraScope"

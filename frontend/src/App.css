@@ -64,3 +64,8 @@
   main { padding-top: 55vh; }
   .panel { position: static; width: auto; max-height: none; border-width: 1px 0 0; border-radius: 0; }
 }
+.crops { margin-bottom: 0.75rem; padding-top: 0.6rem; border-top: 1px solid #2a323b; }
+.crops label { display: flex; gap: 0.5rem; align-items: center; cursor: pointer; }
+.crops input { accent-color: #3fb68a; }
+.crops i { width: 12px; height: 12px; border-radius: 3px; }
+.crops .note { margin: 0.25rem 0 0; }

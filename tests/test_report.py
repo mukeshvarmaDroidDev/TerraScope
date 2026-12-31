@@ -83,7 +83,7 @@ def test_skipped_category_is_not_shown_as_zero(real_like):
     result["changes"]["skipped_categories"] = [3]
     result["analysis"]["area_ha"][3] = 0.0
     pages = read_pages(report.create_report(result, context))
-    assert "Agricultural change Not analysed" in pages[2]
+    assert "Different crop stage Not analysed" in pages[2]
     assert "0.0 ha" not in pages[2].replace("70.0 ha", "")
 
 

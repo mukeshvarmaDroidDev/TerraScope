@@ -35,7 +35,7 @@ File: `modules/detection/change_detection.py`. The rules are checked in this ord
 | 1 | Water gain (4) | NDWI was below 0 and is now 0 or more, and it rose by at least 0.15 |
 | 1 | Water loss (5) | NDWI was 0 or more and is now below 0, and it fell by at least 0.15 |
 | 2 | Urban expansion (2) | NDBI is 0 or more and rose by at least 0.15, NDVI is 0.30 or less, and blue / red is 0.65 or more |
-| 3 | Agricultural change (3) | The pixel is farmland on the ESA WorldCover 2021 map, and NDVI changed by at least 0.20 |
+| 3 | Different crop stage (3) | The pixel is in at least 10 ha of connected farmland on the ESA WorldCover 2021 map, and NDVI changed by at least 0.20. Not counted in the total |
 | 4 | Vegetation loss (1) | NDVI was 0.35 or more and fell by at least 0.20 |
 | | No change (0) | Nothing above matches |
 

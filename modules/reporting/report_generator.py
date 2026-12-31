@@ -19,7 +19,7 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import (BaseDocTemplate, Frame, Image, KeepTogether, PageBreak, PageTemplate,
                                 Paragraph, Spacer, Table, TableStyle)
 
-from config.settings import (APP_TITLE, CHANGE_CLASS_IDS, CLASS_COLORS, CLASSES, LIMITATIONS,
+from config.settings import (APP_TITLE, CHANGE_CLASS_IDS, CLASS_COLORS, CLASSES, LASTING_CLASS_IDS, LIMITATIONS,
                              NODATA_CLASS)
 from modules.visualization.images import color_overlay, read_class_map, read_rgb_pair
 
@@ -56,7 +56,7 @@ def list_totals(result: dict) -> list[tuple[str, str]]:
     """The three headline numbers as (label, text), added up from Member 4's areas."""
     analysis = result["analysis"]
     valid = sum(analysis["area_ha"].values())
-    changed = sum(analysis["percent"][c] for c in CHANGE_CLASS_IDS)
+    changed = sum(analysis["percent"][c] for c in LASTING_CLASS_IDS)
     return [("Valid area", f"{valid:,.1f} ha"), ("Total changed", f"{analysis['total_changed_ha']:,.1f} ha"),
             ("Share changed", f"{changed:.2f}%")]
 
@@ -119,7 +119,7 @@ def is_test(result: dict, context: dict) -> bool:
 def summary_sentences(result: dict) -> list[str]:
     """Findings taken only from the numbers. They never guess a cause."""
     analysis, skipped = result["analysis"], result["changes"]["skipped_categories"]
-    areas = {c: analysis["area_ha"][c] for c in CHANGE_CLASS_IDS if c not in skipped}
+    areas = {c: analysis["area_ha"][c] for c in LASTING_CLASS_IDS if c not in skipped}
     largest = max(areas.values(), default=0)
     if not areas:
         sentences = ["No change category could be analysed."]
@@ -134,6 +134,9 @@ def summary_sentences(result: dict) -> list[str]:
         else:
             sentences.append(f"These changes were equally large, at {format_area(result, top[0])} "
                              f"each: {names}.")
+    if 3 not in skipped and analysis["area_ha"][3] > 0:
+        sentences.append(f"On {format_area(result, 3)} of farmland the crops were at a different stage. "
+                         "That is normal between seasons, so it is not counted as change.")
     if skipped:
         sentences.append("Not analysed: " + ", ".join(CLASSES[c] for c in skipped) + ".")
     validation = analysis["validation"]

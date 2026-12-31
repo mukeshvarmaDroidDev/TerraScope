@@ -6,6 +6,9 @@ import History from './History'
 
 export type View = 'before' | 'after' | 'compare' | 'changes'
 
+// oxlint-disable-next-line react/only-export-components -- the number of the crop category in the API
+export const CROPS = 3 // crops change every season, so they are shown apart from lasting change
+
 const VIEWS: { id: View; name: string }[] = [
   { id: 'changes', name: 'Changes' },
   { id: 'before', name: 'Before' },
@@ -102,7 +105,9 @@ type ResultsProps = {
 
 export function Results({ corners, result, view, hidden, onView, onHidden, children }: ResultsProps) {
   const [note, setNote] = useState('')
-  const largest = Math.max(...result.changes.map((change) => change.area_ha), 0.01)
+  const lasting = result.changes.filter((change) => change.id !== CROPS)
+  const crops = result.changes.find((change) => change.id === CROPS)
+  const largest = Math.max(...lasting.map((change) => change.area_ha), 0.01)
 
   function toggle(id: number) {
     onHidden(hidden.includes(id) ? hidden.filter((item) => item !== id) : [...hidden, id])
@@ -135,7 +140,7 @@ export function Results({ corners, result, view, hidden, onView, onHidden, child
         ))}
       </div>
       <ul className="changes">
-        {result.changes.map((change) => (
+        {lasting.map((change) => (
           <li key={change.id}>
             <label>
               <input type="checkbox" checked={!hidden.includes(change.id)} onChange={() => toggle(change.id)} />
@@ -146,6 +151,19 @@ export function Results({ corners, result, view, hidden, onView, onHidden, child
           </li>
         ))}
       </ul>
+      {crops && crops.area_ha > 0 && (
+        <div className="crops">
+          <label>
+            <input type="checkbox" checked={!hidden.includes(CROPS)} onChange={() => toggle(CROPS)} />
+            <i style={{ background: crops.color }} />
+            Show farmland
+          </label>
+          <p className="note">
+            On {crops.area_ha.toFixed(1)} ha the crops were at a different stage. That is normal between seasons, so it is
+            not counted as change.
+          </p>
+        </div>
+      )}
       <button type="button" onClick={download}>
         Download PDF report
       </button>

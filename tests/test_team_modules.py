@@ -80,7 +80,7 @@ def test_member4_measures_areas_and_accuracy(data):
     for code, hectares in CORRECT_HECTARES.items():
         assert result["area_ha"][code] == pytest.approx(hectares)
         assert result["area_m2"][code] == pytest.approx(hectares * 10_000)
-    assert result["total_changed_ha"] == pytest.approx(287.0)
+    assert result["total_changed_ha"] == pytest.approx(231.0)
     assert sum(result["percent"].values()) == pytest.approx(100)
     names = [indicator["name"] for indicator in result["indicators"]]
     assert {"Vegetation loss", "Urban expansion", "Total changed area"} <= set(names)
@@ -96,7 +96,7 @@ def test_member4_gives_areas_but_no_accuracy_without_usable_points(data, tmp_pat
         points.write_text(content)
     result = real("analyze_changes")(data / "change_map.tif", points)
     assert result["validation"] is None and result["limitations"]
-    assert result["total_changed_ha"] == pytest.approx(287.0)
+    assert result["total_changed_ha"] == pytest.approx(231.0)
 
 
 # ---------------------------------------------------------------- everyone together

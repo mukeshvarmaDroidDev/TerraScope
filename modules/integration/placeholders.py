@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import rasterio
 
-from config.settings import BANDS, CHANGE_CLASS_IDS, CLASSES, NODATA_CLASS
+from config.settings import BANDS, CHANGE_CLASS_IDS, CLASSES, LASTING_CLASS_IDS, NODATA_CLASS
 
 
 def prepare_images(before_path, after_path, output_dir) -> dict:
@@ -91,7 +91,7 @@ def analyze_changes(change_map_path, reference_labels_path=None) -> dict:
     total = max(1, sum(land.values()))
     area_m2 = {class_id: n * pixel_m2 for class_id, n in land.items()}
     percent = {class_id: 100 * n / total for class_id, n in land.items()}
-    changed_m2 = sum(area_m2[class_id] for class_id in CHANGE_CLASS_IDS)
+    changed_m2 = sum(area_m2[class_id] for class_id in LASTING_CLASS_IDS)
 
     def share(name, value):
         return {"name": name, "value": value, "unit": "% of valid area",
@@ -108,7 +108,7 @@ def analyze_changes(change_map_path, reference_labels_path=None) -> dict:
         "indicators": [
             share("Vegetation loss", percent[1]),
             share("Urban expansion", percent[2]),
-            share("Total changed area", sum(percent[c] for c in CHANGE_CLASS_IDS)),
+            share("Total changed area", sum(percent[c] for c in LASTING_CLASS_IDS)),
         ],
         "validation": None, "limitations": limitations,
     }
