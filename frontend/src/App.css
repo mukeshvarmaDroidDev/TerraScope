@@ -2,6 +2,7 @@
 .stage .map { position: absolute; inset: 0; }
 .panel { box-sizing: border-box; max-height: calc(100vh - 2rem); overflow-y: auto; position: fixed; top: 1rem; left: 1rem; width: min(22.5rem, calc(100vw - 2rem)); padding: 1rem 1.25rem; background: #10161c; color: #eef2f4; border: 1px solid #2a323b; border-radius: 8px; }
 .panel h1 { margin: 0 0 0.5rem; font-size: 1.4rem; }
+.panel h1 a { color: inherit; text-decoration: none; }
 .panel h2 { margin: 0 0 0.5rem; font-size: 1.15rem; }
 .panel p { margin: 0 0 0.75rem; line-height: 1.5; }
 .panel strong { font-size: 1.5rem; }

@@ -2,7 +2,30 @@
 
 <img src="static/logo_mark.png" alt="TerraScope logo: binoculars with land in one lens and satellite measurement in the other" width="120">
 
-**Try it: https://terrascope-india.streamlit.app**
+**Try it: https://terrascope-5qwx.onrender.com** (the first visit can take a minute, because the free server sleeps)
+
+Draw any area on a satellite map, choose two dates, and see what changed on the land, in hectares.
+
+| 2019 | 2026 | What TerraScope found |
+|---|---|---|
+| ![Rushikonda in 2019](frontend/public/example_before.webp) | ![Rushikonda in 2026](frontend/public/example_after.webp) | ![The changes on the map](docs/images/example_changes.webp) |
+
+Rushikonda, Visakhapatnam. Red: vegetation loss. Purple: urban expansion. Yellow: agricultural change. Blue and green: water gain and loss. Contains modified Copernicus Sentinel data (2019, 2026).
+
+## What it does
+
+- Finds the clearest Sentinel-2 images for both dates and removes clouds
+- Detects five kinds of change and measures each one
+- Compares both images with a line that you drag over the map
+- Shows every month since 2019 in a chart
+- Makes a PDF report with the image dates and the limits of the result
+- Saves places for users who log in with Google. Database rules let everybody see only their own places
+
+**Built with** React, TypeScript, MapLibre and Vite for the website, Python and FastAPI for the API, Rasterio and NumPy for the images, Supabase (PostgreSQL) for accounts, and Docker for hosting.
+
+**Accuracy has not been measured yet.** Every result is an estimate. The images have squares of 10 x 10 metres, so single houses are too small to see.
+
+## Project
 
 | | |
 |---|---|
@@ -66,7 +89,26 @@ Run these from the project folder, with the environment active.
 | Label points for the real accuracy | `python tools/label_points.py rushikonda` |
 | Measure the saved forecast example again | `python tools/save_history.py` |
 
-The app opens in the **Workspace**: find a place, draw an area on the map, choose two date ranges and press **Run analysis**.
+### The new website (React and FastAPI)
+
+You also need Node.js 22 or newer. Use two terminals:
+
+```bash
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.app.main:app --reload     # terminal 1, from the project folder
+```
+
+```bash
+cd frontend
+npm install
+npm run dev                                         # terminal 2, then open http://localhost:5173
+```
+
+The Google login needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (the public key) in `frontend/.env.local`. Without them, everything else works.
+
+### The first version (Streamlit)
+
+It is still online at https://terrascope-india.streamlit.app. The app opens in the **Workspace**: find a place, draw an area on the map, choose two date ranges and press **Run analysis**.
 
 To try the app without satellite images, choose **Practice data** and press **Run analysis**. Practice data is a drawn pattern, not a satellite image. Reports made from it are marked "TEST REPORT".
 
