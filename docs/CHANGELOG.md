@@ -2,6 +2,30 @@
 
 Newest first.
 
+## 30 December 2026: compare, history and report in the new website
+
+- Compare: drag a line over the map to see the image before and after
+- Month by month: a chart of plants, water and other land since 2019
+- Download the PDF report, and show or hide each type of change
+- The area is locked while a result is shown, so moving the map no longer removes the result
+- A drawn line with no area inside is refused with a clear message
+- Results are on the right side of the map. On a phone they are below it
+- **Wrong result fixed:** open sea could be reported as urban expansion. In one coastal area this was 23% of the whole area. Older results near the sea should be run again
+- Log in with Google, save a place and open it again. The new table `saved_places` lets everybody see only their own places
+
+## 29 December 2026: new website and API (in development)
+
+- New API (FastAPI, folder `backend`) and new website (React, folder `frontend`). The Streamlit app still works as before
+- Search for a place, draw a rectangle or a free shape, and see its size
+- Run analysis: the API works in the background and reports each step. The website shows the before image, the after image and the changes in hectares
+- The detection method did not change. Its accuracy has not been measured yet
+- Running analyses are kept in memory, so they are lost when the API restarts
+
+## 26 December 2026: phase 0, safety
+
+- Every library has a fixed version in `requirements.txt`, so an update cannot break the app by surprise
+- Removed OpenCV and GeoPandas. No code used them
+
 ## 23 December 2026: sign-in and saved analyses (optional)
 
 - New page "My analyses": sign in with Google, see saved results, open them again, or delete them. It also lists the areas the user looked at recently. The top bar of every page shows the account, or Log in / Sign up. Guests see a sign-in window after five seconds, once per visit

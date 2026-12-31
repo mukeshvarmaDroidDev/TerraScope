@@ -30,7 +30,7 @@ from modules.integration import open_archive
 MIN_SIDE_KM = 0.1
 # Earth Engine sends at most 32 MB at once: 5 bands x 4 bytes x 1.4 million pixels = 28 MB.
 # Our own limit for the longest side is MAX_IMAGE_SIZE. A larger area gets larger pixels.
-MAX_PIXELS = 1_400_000
+MAX_PIXELS = int(os.environ.get("TERRASCOPE_MAX_PIXELS", 1_400_000))  # a small server can set a lower number
 
 # Place search uses the free OpenStreetMap service. Its rules: at most one request
 # per second for the whole app, a real app name, no search while typing, and keep
@@ -109,6 +109,8 @@ def area_problem(details: dict) -> str | None:
     size = f"{details['width_km']:.1f} x {details['height_km']:.1f} km"
     if min(details["width_km"], details["height_km"]) < MIN_SIDE_KM:
         return f"The area is too small ({size}). Each side needs at least {MIN_SIDE_KM} km."
+    if details["area_ha"] < 1:  # for example a drawn line that never goes around anything
+        return "The shape is too thin. Draw around the area you want to analyse."
     return None
 
 

@@ -1,0 +1,170 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { downloadReport, startAnalysis, suggestedPeriods, waitForJob } from './api'
+import type { Dates, Periods, Point, Result } from './api'
+import History from './History'
+
+export type View = 'before' | 'after' | 'compare' | 'changes'
+
+const VIEWS: { id: View; name: string }[] = [
+  { id: 'changes', name: 'Changes' },
+  { id: 'before', name: 'Before' },
+  { id: 'after', name: 'After' },
+  { id: 'compare', name: 'Compare' },
+]
+
+type Props = {
+  corners: Point[]
+  dates: Dates | null // the dates of a saved place, or null for the suggested ones
+  onResult: (result: Result | null) => void
+}
+
+export default function Analysis({ corners, dates, onResult }: Props) {
+  const [periods, setPeriods] = useState<Periods | null>(null)
+  const [step, setStep] = useState('')
+  const [error, setError] = useState('')
+  const open = useRef(true) // becomes false when this panel closes, so we stop asking
+
+  useEffect(() => {
+    open.current = true
+    suggestedPeriods()
+      .then((found) => open.current && setPeriods({ ...found, ...dates }))
+      .catch(() => open.current && setError('The dates could not be loaded. Is the API running?'))
+    return () => {
+      open.current = false
+    }
+  }, [dates])
+
+  function changeDay(when: 'before' | 'after', side: 'start' | 'end', day: string) {
+    setPeriods((old) => old && { ...old, [when]: { ...old[when], [side]: day } })
+  }
+
+  async function run() {
+    if (!periods) return
+    setError('')
+    onResult(null)
+    setStep('Starting')
+    try {
+      const id = await startAnalysis(corners, periods)
+      const result = await waitForJob<Result>(id, setStep, () => open.current)
+      if (result) onResult(result)
+    } catch (problem) {
+      if (open.current) setError((problem as Error).message)
+    }
+    if (open.current) setStep('')
+  }
+
+  if (!periods) return error ? <p className="error">{error}</p> : null
+
+  const { before, after } = periods
+  const complete = before.start && before.end && after.start && after.end
+  const inOrder = before.start <= before.end && before.end < after.start && after.start <= after.end
+
+  return (
+    <div className="analysis">
+      {(['before', 'after'] as const).map((when) => (
+        <fieldset key={when} disabled={step !== ''}>
+          <legend>{when === 'before' ? 'Before' : 'After'}</legend>
+          {(['start', 'end'] as const).map((side) => (
+            <input
+              key={side}
+              type="date"
+              aria-label={`${when} ${side}`}
+              min={periods.first}
+              value={periods[when][side]}
+              onChange={(event) => changeDay(when, side, event.target.value)}
+            />
+          ))}
+        </fieldset>
+      ))}
+      {complete && !inOrder && <p className="error">The Before period must end before the After period starts.</p>}
+      {before.start.slice(5, 7) !== after.start.slice(5, 7) && (
+        <p>The periods start in different months, so normal crop changes may look like land change.</p>
+      )}
+      <button type="button" onClick={run} disabled={!complete || !inOrder || step !== ''}>
+        {step ? 'Working...' : 'Run analysis'}
+      </button>
+      {step && <p role="status">{step}. This can take a few minutes.</p>}
+      {error && <p className="error">{error}</p>}
+    </div>
+  )
+}
+
+type ResultsProps = {
+  corners: Point[]
+  result: Result
+  view: View
+  hidden: number[] // the kinds of change that are switched off
+  onView: (view: View) => void
+  onHidden: (hidden: number[]) => void
+  children: ReactNode // the part for saving this place
+}
+
+export function Results({ corners, result, view, hidden, onView, onHidden, children }: ResultsProps) {
+  const [note, setNote] = useState('')
+  const largest = Math.max(...result.changes.map((change) => change.area_ha), 0.01)
+
+  function toggle(id: number) {
+    onHidden(hidden.includes(id) ? hidden.filter((item) => item !== id) : [...hidden, id])
+    onView('changes')
+  }
+
+  async function download() {
+    setNote('Making the report...')
+    try {
+      await downloadReport(result.id)
+      setNote('')
+    } catch (problem) {
+      setNote((problem as Error).message)
+    }
+  }
+
+  return (
+    <section className="panel results">
+      <h2>What changed</h2>
+      <p>
+        <strong>{result.total_ha.toFixed(1)} hectares</strong>
+        <br />
+        This is an estimate. Its accuracy has not been measured yet.
+      </p>
+      <div className="tools">
+        {VIEWS.map((item) => (
+          <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => onView(item.id)}>
+            {item.name}
+          </button>
+        ))}
+      </div>
+      <ul className="changes">
+        {result.changes.map((change) => (
+          <li key={change.id}>
+            <label>
+              <input type="checkbox" checked={!hidden.includes(change.id)} onChange={() => toggle(change.id)} />
+              {change.name}
+            </label>
+            <span>{change.area_ha.toFixed(1)} ha</span>
+            <i style={{ width: `${(change.area_ha / largest) * 100}%`, background: change.color }} />
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={download}>
+        Download PDF report
+      </button>
+      {note && <p role="status">{note}</p>}
+      {children}
+      <details>
+        <summary>Images and limits</summary>
+        <p>
+          Images before: {result.images_used.before.join(', ') || 'not listed'}
+          <br />
+          Images after: {result.images_used.after.join(', ') || 'not listed'}
+        </p>
+        <ul>
+          {[...result.warnings, ...result.limitations].map((text) => (
+            <li key={text}>{text}</li>
+          ))}
+        </ul>
+      </details>
+      <History corners={corners} />
+    </section>
+  )
+}

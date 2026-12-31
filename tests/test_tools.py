@@ -1,4 +1,6 @@
 """Tests for the tools in tools/."""
+import json
+
 import numpy as np
 
 from modules.integration import datasets
@@ -28,4 +30,19 @@ def test_label_page_does_not_reveal_our_answer(tmp_path, monkeypatch):
     page = label_points.make_page("town").read_text(encoding="utf-8")
     assert "reference_2019-01-01_2024-01-01.csv" in page
     data = page.split("const DATA = ")[1].split('"classes"')[0]
-    assert set(__import__("json").loads(data.rstrip(", ") + "}")["points"][0]) == {"lon", "lat", "pictures"}
+    assert set(json.loads(data.rstrip(", ") + "}")["points"][0]) == {"lon", "lat", "pictures"}
+
+
+def test_label_page_for_an_analysis_of_the_website(tmp_path, monkeypatch):
+    files = datasets.practice_files()
+    (tmp_path / "before_raw.tif").write_bytes(files["before"].read_bytes())
+    (tmp_path / "after_raw.tif").write_bytes(files["after"].read_bytes())
+    (tmp_path / "ready.json").write_text(json.dumps({"details": {
+        "before_images": ["2019-11-04 (cloud 0%)", "2019-11-04 (cloud 1%)"], "after_images": ["2026-11-22 (cloud 3%)"]}}))
+    monkeypatch.setattr(label_points, "PROJECT_ROOT", tmp_path)
+    (tmp_path / "static").mkdir()
+    for name in ("leaflet.css", "leaflet.js"):
+        (tmp_path / "static" / name).write_text("")
+    page = label_points.make_page("coast", tmp_path).read_text(encoding="utf-8")
+    assert "reference_coast_2019-11-04_2026-11-22.csv" in page
+    assert 40 <= page.split("const DATA = ")[1].split('"classes"')[0].count('"lon"') <= 53

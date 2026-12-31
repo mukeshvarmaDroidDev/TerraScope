@@ -80,3 +80,19 @@ What we save: Google's number for the account, each area the user draws or analy
 - Keep the app running on the laptop as a second option.
 - Keep a video of the full demo as a third option.
 - Results of visitors are temporary. They disappear when the online app restarts.
+
+## The new website (React and API) on Google Cloud Run
+
+The `Dockerfile` builds the website and the API into one server. Open Google Cloud Shell in the project that has billing, and run:
+
+```
+rm -rf ~/TerraScope
+git clone --depth 1 --branch react-map https://github.com/mukeshvarmaDroidDev/TerraScope.git ~/TerraScope
+cd ~/TerraScope
+gcloud run deploy terrascope --source . --region asia-south1 --memory 2Gi --cpu 1 --max-instances 1 --no-cpu-throttling --allow-unauthenticated
+```
+
+- `--max-instances 1` is required: running analyses are kept in the memory of one server. It also limits the cost
+- `--no-cpu-throttling` is required: analyses run in the background, after the first answer was sent
+- Add the address of the website in Supabase, under Authentication > URL Configuration, or the Google login does not return to it
+- To publish a new version, push the code and run the same commands again
