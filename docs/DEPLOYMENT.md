@@ -81,13 +81,25 @@ What we save: Google's number for the account, each area the user draws or analy
 - Keep a video of the full demo as a third option.
 - Results of visitors are temporary. They disappear when the online app restarts.
 
+## The new website (React and API) on Render
+
+This is how the website is online now. Create a **Web Service** from the GitHub repository with the language **Docker**, the branch `main` and the instance type **Free**. The free server has 512 MB of memory, so add these environment variables:
+
+| Name | Value | Why |
+|---|---|---|
+| `TERRASCOPE_MAX_PIXELS` | `60000` | Large areas use bigger pixels, which need less memory |
+| `TERRASCOPE_WORKERS` | `1` | One analysis at a time |
+| `TERRASCOPE_KEEP_FOLDERS` | `6` | Old image folders are deleted |
+
+Then add the address of the website in Supabase, under Authentication > URL Configuration.
+
 ## The new website (React and API) on Google Cloud Run
 
 The `Dockerfile` builds the website and the API into one server. Open Google Cloud Shell in the project that has billing, and run:
 
 ```
 rm -rf ~/TerraScope
-git clone --depth 1 --branch react-map https://github.com/mukeshvarmaDroidDev/TerraScope.git ~/TerraScope
+git clone --depth 1 --branch main https://github.com/mukeshvarmaDroidDev/TerraScope.git ~/TerraScope
 cd ~/TerraScope
 gcloud run deploy terrascope --source . --region asia-south1 --memory 2Gi --cpu 1 --max-instances 1 --no-cpu-throttling --allow-unauthenticated
 ```

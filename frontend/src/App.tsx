@@ -127,7 +127,9 @@ export default function App() {
     <main>
       <MapView tool={tool} corners={corners} opened={opened} place={place} pictures={pictures} onArea={changeArea} />
       <section className="panel">
-        <h1>TerraScope</h1>
+        <h1>
+          <a href="#">TerraScope</a>
+        </h1>
         <Account
           user={user}
           saved={saved}

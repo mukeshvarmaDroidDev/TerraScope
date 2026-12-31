@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 31 December 2026: online, with a home page
+
+- The new website is online at https://terrascope-5qwx.onrender.com
+- A home page explains what TerraScope does, with a real example that visitors can drag. The map is at `/#map`
+- One `Dockerfile` builds the website and the API. The online server deletes old image folders and refuses new work when it is busy
+
 ## 30 December 2026: compare, history and report in the new website
 
 - Compare: drag a line over the map to see the image before and after
