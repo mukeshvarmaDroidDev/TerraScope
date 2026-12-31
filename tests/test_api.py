@@ -153,3 +153,8 @@ def test_only_an_online_server_removes_old_folders(tmp_path, monkeypatch):
     monkeypatch.setattr(analyses, "KEEP_FOLDERS", 2)
     analyses.remove_old_folders()
     assert sorted(item.name for item in tmp_path.iterdir()) == ["history.csv", "run0", "run1"]
+
+
+def test_pages_are_never_remembered_by_the_browser():
+    assert client.get("/docs").headers["cache-control"] == "no-cache"
+    assert "cache-control" not in client.get("/api/health").headers
