@@ -1,4 +1,6 @@
 """The TerraScope API. Start it with: python -m uvicorn backend.app.main:app --reload"""
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 
@@ -35,3 +37,9 @@ def places(q: str = Query(min_length=2, max_length=100)):
         return imagery.search_places(q.strip())
     except imagery.ImageryError as error:
         raise HTTPException(503, str(error)) from error
+
+
+# Online, the API also delivers the finished website. This stays last, so it never hides an API address.
+WEBSITE = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if WEBSITE.exists():
+    app.mount("/", StaticFiles(directory=WEBSITE, html=True))

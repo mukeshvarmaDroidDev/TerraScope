@@ -1,7 +1,10 @@
 """Runs long work in the background, so the website never has to wait for one long answer."""
 import logging
+import os
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Response
@@ -14,15 +17,26 @@ from modules.reporting.report_generator import create_report
 from modules.visualization.images import area_pictures
 
 router = APIRouter(prefix="/api")
-workers = ThreadPoolExecutor(2)  # at most two long tasks at the same time
+workers = ThreadPoolExecutor(int(os.environ.get("TERRASCOPE_WORKERS", 2)))  # long tasks at the same time
 jobs: dict[str, dict] = {}       # kept in memory until the API stops
 reports: dict[str, tuple] = {}   # what the PDF report of an analysis needs
 KEEP_JOBS = 50
+MAX_OPEN_JOBS = 5
+KEEP_FOLDERS = int(os.environ.get("TERRASCOPE_KEEP_FOLDERS", 0))  # 0 keeps everything, as on our own computers
 
 
 def web(path: str) -> str:
     """The address of a picture on this API. The old website uses another folder name."""
     return path.replace("app/static/generated", "/api/pictures")
+
+
+def remove_old_folders() -> None:
+    """An online server has little space, so it keeps only the newest image folders."""
+    if not KEEP_FOLDERS:
+        return
+    folders = [folder for folder in settings.PROCESSED_DIR.iterdir() if folder.is_dir()]
+    for folder in sorted(folders, key=lambda item: item.stat().st_mtime, reverse=True)[KEEP_FOLDERS:]:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def report_context(request: AnalysisRequest, details: dict) -> dict:
@@ -39,6 +53,7 @@ def report_context(request: AnalysisRequest, details: dict) -> dict:
 
 def analyse(number: str, request: AnalysisRequest, on_step) -> dict:
     """Download both images, find the changes and make the map pictures."""
+    remove_old_folders()
     area = request.area.model_dump()
     on_step("Getting the satellite images")
     images = imagery.download_pair(area, (request.before.start, request.before.end),
@@ -98,6 +113,8 @@ def start(task, request) -> dict:
     problem = imagery.area_problem(imagery.area_details(request.area.model_dump()))
     if problem:
         raise HTTPException(422, problem)
+    if sum(job["status"] == "running" for job in jobs.values()) >= MAX_OPEN_JOBS:
+        raise HTTPException(429, "The server is busy with other analyses. Please try again in a few minutes.")
     while len(jobs) >= KEEP_JOBS:  # forget the oldest one
         oldest = next(iter(jobs))
         jobs.pop(oldest)
@@ -134,7 +151,7 @@ def read_job(number: str):
 
 @router.get("/analyses/{number}/report")
 def download_report(number: str):
-    if number not in reports:
+    if number not in reports or not Path(reports[number][0]["changes"]["change_map_path"]).exists():
         raise HTTPException(404, "This result is no longer available. Please run it again.")
     return Response(create_report(*reports[number]), media_type="application/pdf",
                     headers={"Content-Disposition": 'attachment; filename="terrascope_report.pdf"'})

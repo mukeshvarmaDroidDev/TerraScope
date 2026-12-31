@@ -1,9 +1,11 @@
 """Tests for the API. They call it without starting a server."""
+import os
 import time
 
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.app import analyses
 from backend.app.main import app
 from make_test_data import make_test_data
 from modules.integration import imagery
@@ -131,3 +133,23 @@ def test_unknown_report_is_refused():
 def test_a_drawn_line_is_not_an_area():
     line = [[83.0, 17.0], [83.05, 17.05], [83.02, 17.02], [83.0, 17.0]]
     assert "too thin" in measure(line).json()["problem"]
+
+
+def test_a_busy_server_says_so(monkeypatch):
+    monkeypatch.setattr(analyses, "jobs", {str(number): {"status": "running"} for number in range(5)})
+    answer = ask()
+    assert answer.status_code == 429
+    assert "busy" in answer.json()["detail"]
+
+
+def test_only_an_online_server_removes_old_folders(tmp_path, monkeypatch):
+    monkeypatch.setattr(analyses.settings, "PROCESSED_DIR", tmp_path)
+    for age in range(4):
+        (tmp_path / f"run{age}").mkdir()
+        os.utime(tmp_path / f"run{age}", (1000 - age, 1000 - age))
+    (tmp_path / "history.csv").write_text("kept")
+    analyses.remove_old_folders()
+    assert len(list(tmp_path.iterdir())) == 5
+    monkeypatch.setattr(analyses, "KEEP_FOLDERS", 2)
+    analyses.remove_old_folders()
+    assert sorted(item.name for item in tmp_path.iterdir()) == ["history.csv", "run0", "run1"]

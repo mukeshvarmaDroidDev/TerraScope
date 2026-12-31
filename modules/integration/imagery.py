@@ -30,7 +30,7 @@ from modules.integration import open_archive
 MIN_SIDE_KM = 0.1
 # Earth Engine sends at most 32 MB at once: 5 bands x 4 bytes x 1.4 million pixels = 28 MB.
 # Our own limit for the longest side is MAX_IMAGE_SIZE. A larger area gets larger pixels.
-MAX_PIXELS = 1_400_000
+MAX_PIXELS = int(os.environ.get("TERRASCOPE_MAX_PIXELS", 1_400_000))  # a small server can set a lower number
 
 # Place search uses the free OpenStreetMap service. Its rules: at most one request
 # per second for the whole app, a real app name, no search while typing, and keep
