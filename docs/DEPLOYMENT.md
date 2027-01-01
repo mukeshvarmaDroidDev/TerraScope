@@ -93,6 +93,8 @@ This is how the website is online now. Create a **Web Service** from the GitHub 
 
 Then add the address of the website in Supabase, under Authentication > URL Configuration.
 
+**Pages that never sleep:** the free server sleeps after 15 minutes without visitors, but static sites do not. `render.yaml` describes a static site with the pages. It sends `/api/*` to the server above, so the home page and the example open at once while the server wakes up. In Render, choose **New > Blueprint** and this repository. Add the new address in Supabase too.
+
 ## The new website (React and API) on Google Cloud Run
 
 The `Dockerfile` builds the website and the API into one server. Open Google Cloud Shell in the project that has billing, and run:

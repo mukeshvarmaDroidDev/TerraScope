@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { loadExample, measureArea, readAreaLink, searchPlaces } from './api'
+import { loadExample, measureArea, onWaking, readAreaLink, searchPlaces } from './api'
 import type { AreaSize, Dates, Example, Place, Point, Result } from './api'
 import Analysis, { CROPS, Results } from './Analysis'
 import type { View } from './Analysis'
@@ -33,7 +33,13 @@ export default function App() {
   const [view, setView] = useState<View>('changes')
   const [hidden, setHidden] = useState<number[]>([CROPS])
   const [example, setExample] = useState<Example | null>(null)
+  const [waking, setWaking] = useState(false)
   const newest = useRef(0) // counts the changes, so a late answer for an old shape is ignored
+
+  useEffect(() => {
+    onWaking(setWaking)
+    return () => onWaking(() => {})
+  }, [])
 
   const changeArea = useCallback(async (next: Point[]) => {
     const change = ++newest.current
@@ -201,6 +207,7 @@ export default function App() {
           </p>
         )}
         {size?.problem && <p className="error">{size.problem}</p>}
+        {waking && <p role="status">The free server is waking up. This can take a minute, then it continues by itself.</p>}
         {error && <p className="error">{error}</p>}
         {size && !size.problem && (
           <Analysis key={corners.join()} corners={corners} dates={dates} onResult={setResult} />

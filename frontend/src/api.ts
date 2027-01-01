@@ -1,5 +1,31 @@
 export type Point = [number, number]
 
+// The free server sleeps when nobody visits. Until it is awake, its address answers 502, 503 or with a web page.
+const PATIENCE = 120_000 // milliseconds
+let tellWaking = (_waking: boolean) => {}
+
+export function onWaking(listener: (waking: boolean) => void): void {
+    tellWaking = listener
+}
+
+async function ask(address: string, options?: RequestInit): Promise<Response> {
+    const started = Date.now()
+    for (;;) {
+        const answer = await fetch(address, options)
+        const asleep = [502, 503].includes(answer.status) || answer.headers.get('content-type')?.startsWith('text/html')
+        const late = Date.now() - started > PATIENCE
+        tellWaking(Boolean(asleep) && !late)
+        if (!asleep) return answer
+        if (late) throw new Error('The server did not wake up. Please try again in a few minutes.')
+        await new Promise((ready) => setTimeout(ready, 3000))
+    }
+}
+
+// Called on the home page, so the server is often awake before the visitor opens the map.
+export function wakeServer(): void {
+    fetch('/api/health').catch(() => undefined)
+}
+
 export type AreaSize = {
     area_ha: number
     width_km: number
@@ -10,7 +36,7 @@ export type AreaSize = {
 
 export async function measureArea(corners: Point[]): Promise<AreaSize> {
     const ring = [...corners, corners[0]]
-    const answer = await fetch('/api/areas/measure', {
+    const answer = await ask('/api/areas/measure', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'Polygon', coordinates: [ring] }),
@@ -25,7 +51,7 @@ export type Place = {
 }
 
 export async function searchPlaces(text: string): Promise<Place[]> {
-    const answer = await fetch(`/api/places?q=${encodeURIComponent(text)}`)
+    const answer = await ask(`/api/places?q=${encodeURIComponent(text)}`)
     if (!answer.ok) throw new Error(`The API answered ${answer.status}`)
     return answer.json()
 }
@@ -62,7 +88,7 @@ async function read<T>(answer: Response): Promise<T> {
 }
 
 export async function suggestedPeriods(): Promise<Periods> {
-    return read(await fetch('/api/periods'))
+    return read(await ask('/api/periods'))
 }
 
 // A finished analysis of Rushikonda that is part of the website, so visitors do not have to wait.
@@ -90,7 +116,7 @@ export function readAreaLink(hash: string): { corners: Point[]; dates: Dates } |
 }
 
 export async function startAnalysis(corners: Point[], periods: Periods): Promise<string> {
-    const answer = await fetch('/api/analyses', {
+    const answer = await ask('/api/analyses', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -103,7 +129,7 @@ export async function startAnalysis(corners: Point[], periods: Periods): Promise
 }
 
 export async function startHistory(corners: Point[]): Promise<string> {
-    const answer = await fetch('/api/histories', {
+    const answer = await ask('/api/histories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ area: { type: 'Polygon', coordinates: [[...corners, corners[0]]] } }),
@@ -114,7 +140,7 @@ export async function startHistory(corners: Point[]): Promise<string> {
 // Ask every second until the work is finished. Returns null when nobody is waiting any more.
 export async function waitForJob<T>(id: string, onStep: (step: string) => void, open: () => boolean): Promise<T | null> {
     while (open()) {
-        const job = await read<Job<T>>(await fetch(`/api/jobs/${id}`))
+        const job = await read<Job<T>>(await ask(`/api/jobs/${id}`))
         if (!open()) return null
         if (job.status === 'done') return job.result
         if (job.status === 'failed') throw new Error(job.error ?? 'The work stopped.')
@@ -125,7 +151,7 @@ export async function waitForJob<T>(id: string, onStep: (step: string) => void, 
 }
 
 export async function downloadReport(id: string): Promise<void> {
-    const answer = await fetch(id === 'example' ? '/example/terrascope_report.pdf' : `/api/analyses/${id}/report`)
+    const answer = await ask(id === 'example' ? '/example/terrascope_report.pdf' : `/api/analyses/${id}/report`)
     if (!answer.ok) await read(answer) // explains the problem
     const address = URL.createObjectURL(await answer.blob())
     const link = document.createElement('a')
