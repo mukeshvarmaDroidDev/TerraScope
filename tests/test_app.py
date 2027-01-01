@@ -209,3 +209,14 @@ def test_prepared_area_is_hidden_when_there_is_none(tmp_path, monkeypatch):
     app = AppTest.from_file(str(APP), default_timeout=60).run()
     choice = next(radio for radio in app.radio if radio.label == "Images")
     assert "Prepared area" not in choice.options and choice.value == "Draw an area"
+
+
+def test_the_online_first_version_points_to_the_new_website(monkeypatch):
+    monkeypatch.setattr(type(st.context), "url", "https://terrascope-india.streamlit.app/")
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    assert not app.exception
+    assert app.title[0].value == "TerraScope has a new website"
+    old = AppTest.from_file(APP, default_timeout=60)
+    old.query_params["old"] = "1"
+    old.run()
+    assert not old.exception and not old.title
