@@ -77,6 +77,7 @@ File: `modules/data/time_series.py`. For every month since January 2019, Google 
 
 - `hectares = share of the clear pixels x whole area`. So a cloud does not look like a loss.
 - If less than 60% of the area is clear, the month stays **empty**. We never fill it in.
+- If a sea or lake is almost gone for one month only (less than 25% of the month before and after), haze or glare hid it. That month stays **empty** too. Floods stay, because they are real.
 - Rain comes from CHIRPS. It is shown to help explain a month. The forecast does not use it.
 
 It works for **any place**. There are two ways, with the same rules:

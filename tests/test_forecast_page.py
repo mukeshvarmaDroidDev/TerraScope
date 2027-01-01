@@ -156,3 +156,15 @@ def test_open_archive_measures_real_files_correctly(tmp_path):
     (date(2027, 1, 20), (date(2019, 11, 22), date(2020, 1, 20)), (date(2026, 11, 22), date(2027, 1, 20)))])
 def test_first_dates_are_the_latest_ones(today, before, after):
     assert imagery.latest_periods(today) == (before, after)
+
+
+def test_a_month_without_the_sea_is_empty_but_floods_and_droughts_stay():
+    def months(*water):
+        return [{"month": f"2024-{number:02d}", "vegetation_ha": 500.0 - ha, "water_ha": ha, "built_bare_ha": 300.0,
+                 "clear_percent": 99.0, "rain_mm": None} for number, ha in enumerate(water, 1)]
+    measured = months(210.0, 6.6, 207.0)
+    cleaned = time_series.without_lost_water(measured)
+    assert [row["water_ha"] for row in cleaned] == [210.0, None, 207.0]
+    assert cleaned[1]["vegetation_ha"] is None and measured[1]["water_ha"] == 6.6
+    for real in (months(50.0, 300.0, 52.0), months(210.0, 20.0, 15.0), months(3.0, 0.1, 3.0)):  # flood, drought, tiny pond
+        assert time_series.without_lost_water(real) == real

@@ -2,8 +2,12 @@
 
 Newest first.
 
-## 1 January 2027: field edges
+## 1 January 2027: example, link preview and field edges
 
+- "See an example" on the home page opens a finished analysis of Rushikonda at once, with its monthly chart and PDF report. It is a real result, saved in `frontend/public/example`
+- A shared link shows a picture and a title
+- "Copy link" gives a link that opens the same area and dates for somebody else
+- Month by month: a month in which the sea or a lake is gone is now left empty. At Rushikonda, July 2024 showed 7 ha of water instead of about 210 ha
 - Lost plants beside fields are now shown with the crops and not counted as vegetation loss, because the farmland map misses field edges. In the farming area near Nidadavole, vegetation loss went from 13.7 ha to 3.7 ha
 - Checked on nine other saved areas, some of them overlapping: real building sites on open land in Bengaluru are still reported, and no city or coast result changed
 - Known weakness: real clearing beside farmland can now be shown as crops. The accuracy has still not been measured

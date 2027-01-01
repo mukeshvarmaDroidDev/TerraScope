@@ -14,7 +14,7 @@ const FEATURES = [
   { name: 'Saved places', text: 'Log in to keep your places and check them again later.' },
 ]
 
-export default function Home({ onOpen }: { onOpen: () => void }) {
+export default function Home({ onOpen }: { onOpen: (page: 'map' | 'example') => void }) {
   const [line, setLine] = useState(50) // the part of the earlier image that is visible, in percent
 
   return (
@@ -27,9 +27,14 @@ export default function Home({ onOpen }: { onOpen: () => void }) {
             Draw an area on the map. TerraScope compares free satellite images from two dates and shows what changed, where,
             and how much.
           </p>
-          <button type="button" onClick={onOpen}>
-            Open the map
-          </button>
+          <div className="actions">
+            <button type="button" onClick={() => onOpen('map')}>
+              Open the map
+            </button>
+            <button className="second" type="button" onClick={() => onOpen('example')}>
+              See an example
+            </button>
+          </div>
           <p className="small">Free to use. No account needed.</p>
         </div>
         <figure>
@@ -87,7 +92,7 @@ export default function Home({ onOpen }: { onOpen: () => void }) {
           crops can look like land change when the two dates are in different seasons. The accuracy has not been measured
           yet, so treat every result as an estimate and check it before a legal or money decision.
         </p>
-        <button type="button" onClick={onOpen}>
+        <button type="button" onClick={() => onOpen('map')}>
           Open the map
         </button>
       </section>

@@ -14,6 +14,8 @@ AREAS = COLUMNS[1:4]
 WATER_NDWI = 0.0         # the same limits as in modules/detection/change_detection.py
 VEGETATION_NDVI = 0.35
 MIN_CLEAR_PERCENT = 60   # with more cloud than this, the month stays empty
+LAKE_SHARE = 0.05        # a sea or lake covers at least this share of the area
+LOST_WATER = 0.25        # less than this part of the usual water, for one month only, is an error
 MAX_PIXELS = 200_000     # larger areas are measured with larger pixels
 RAIN_DATASET = "UCSB-CHG/CHIRPS/DAILY"
 
@@ -27,6 +29,21 @@ def months_between(start_year: int, end_year: int, today: date | None = None) ->
 
 def next_month(day: date) -> date:
     return date(day.year + day.month // 12, day.month % 12 + 1, 1)
+
+
+def without_lost_water(rows: list[dict]) -> list[dict]:
+    """Empty the months where a sea or lake is gone for one month only. Haze or glare hid it, so no number is right.
+
+    A flood is real, so months with more water stay.
+    """
+    measured = [index for index, row in enumerate(rows) if all(row[name] is not None for name in AREAS)]
+    result = [dict(row) for row in rows]
+    for before, index, after in zip(measured, measured[1:], measured[2:]):
+        usual = min(rows[before]["water_ha"], rows[after]["water_ha"])
+        total = sum(rows[index][name] for name in AREAS)
+        if usual >= LAKE_SHARE * total and rows[index]["water_ha"] < LOST_WATER * usual:
+            result[index].update(dict.fromkeys(AREAS))
+    return result
 
 
 def make_row(month: str, total: float, clear: float, vegetation: float, water: float,

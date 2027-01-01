@@ -28,8 +28,13 @@ function sameSeason(data: Data, kind: Kind) {
   return { first, last, before: average(first), after: average(last) }
 }
 
-export default function History({ corners }: { corners: Point[] }) {
-  const [data, setData] = useState<Data | null>(null)
+type Props = {
+  corners: Point[]
+  ready?: Data // the months of the example, which are already measured
+}
+
+export default function History({ corners, ready }: Props) {
+  const [data, setData] = useState<Data | null>(ready ?? null)
   const [kind, setKind] = useState<Kind>('vegetation_ha')
   const [step, setStep] = useState('')
   const [error, setError] = useState('')
@@ -108,7 +113,7 @@ export default function History({ corners }: { corners: Point[] }) {
         ))}
       </div>
       <p className="note">
-        {row ? `${monthName(row.month)}: ${value === null ? 'no clear image' : `${value.toFixed(1)} ha`}` : help}
+        {row ? `${monthName(row.month)}: ${value === null ? 'no usable image' : `${value.toFixed(1)} ha`}` : help}
       </p>
       <svg
         viewBox={`-4 0 ${WIDTH + 8} ${HEIGHT + 20}`}
@@ -133,7 +138,7 @@ export default function History({ corners }: { corners: Point[] }) {
           {season.after.toFixed(1)} ha in {season.last}.
         </p>
       )}
-      <p className="note">Highest value: {highest.toFixed(1)} ha. Gaps are months without a clear image.</p>
+      <p className="note">Highest value: {highest.toFixed(1)} ha. Gaps are months without a usable image.</p>
     </section>
   )
 }

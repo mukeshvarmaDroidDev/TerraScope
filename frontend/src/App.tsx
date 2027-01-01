@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { measureArea, searchPlaces } from './api'
-import type { AreaSize, Dates, Place, Point, Result } from './api'
+import { loadExample, measureArea, readAreaLink, searchPlaces } from './api'
+import type { AreaSize, Dates, Example, Place, Point, Result } from './api'
 import Analysis, { CROPS, Results } from './Analysis'
 import type { View } from './Analysis'
 import Account, { SavePlace } from './Account'
@@ -32,6 +32,7 @@ export default function App() {
   const [result, setResult] = useState<Result | null>(null)
   const [view, setView] = useState<View>('changes')
   const [hidden, setHidden] = useState<number[]>([CROPS])
+  const [example, setExample] = useState<Example | null>(null)
   const newest = useRef(0) // counts the changes, so a late answer for an old shape is ignored
 
   const changeArea = useCallback(async (next: Point[]) => {
@@ -69,6 +70,31 @@ export default function App() {
     const { corners: next, before, after } = JSON.parse(waiting)
     // oxlint-disable-next-line react/set-state-in-effect -- runs once, after coming back from the sign-in page
     openArea(next, { before, after })
+  }, [openArea])
+
+  useEffect(() => {
+    const { hash } = window.location
+    if (!hash.startsWith('#map?')) return
+    const shared = readAreaLink(hash)
+    // oxlint-disable-next-line react/set-state-in-effect -- runs once, when a shared link opens the map
+    if (shared) openArea(shared.corners, shared.dates)
+    else setError('This link is not complete. Ask for it again, or draw the area yourself.')
+  }, [openArea])
+
+  useEffect(() => {
+    if (window.location.hash !== '#example') return
+    let open = true
+    loadExample()
+      .then((found) => {
+        if (!open) return
+        openArea(found.corners, found.result)
+        setExample(found)
+        setResult(found.result)
+      })
+      .catch(() => open && setError('The example could not be loaded. Please try again.'))
+    return () => {
+      open = false
+    }
   }, [openArea])
 
   function signInAndReturn() {
@@ -117,7 +143,10 @@ export default function App() {
   }, [result, view, hidden])
 
   const hasArea = corners.length > 0
-  const help = result
+  const isExample = result !== null && result === example?.result
+  const help = isExample
+    ? 'Example: Rushikonda, Visakhapatnam. Choose a tool to analyse your own area.'
+    : result
     ? 'Choose a tool to analyse another area.'
     : hasArea
     ? 'Drag the area to move it. To draw it again, choose a tool.'
@@ -187,6 +216,7 @@ export default function App() {
           key={result.id}
           corners={corners}
           result={result}
+          history={isExample ? example.history : undefined}
           view={view}
           hidden={hidden}
           onView={setView}
