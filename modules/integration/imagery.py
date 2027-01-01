@@ -299,7 +299,7 @@ def get_history(geometry: dict, library: Path, on_progress=lambda done, total: N
         path = Path(library) / f"history_{name}.csv"
         with _download_locks.setdefault(f"history {name}", threading.Lock()):
             if path.exists():
-                return {"rows": time_series.load_series(path), "source": source, "saved": True}
+                return {"rows": time_series.without_lost_water(time_series.load_series(path)), "source": source, "saved": True}
             try:
                 rows = measure(geometry, on_progress)
             except Exception as error:  # say why, after the other source was tried too
@@ -309,7 +309,7 @@ def get_history(geometry: dict, library: Path, on_progress=lambda done, total: N
                 problems.append(f"{source}: no clear month was found")
                 continue
             time_series.save_series(rows, path)
-        return {"rows": rows, "source": source, "saved": False}
+        return {"rows": time_series.without_lost_water(rows), "source": source, "saved": False}
     raise ImageryError("The monthly history could not be calculated. " + " ".join(problems))
 
 

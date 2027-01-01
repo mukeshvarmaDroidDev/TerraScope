@@ -4,6 +4,8 @@
 
 **Try it: https://terrascope-5qwx.onrender.com** (the first visit can take a minute, because the free server sleeps)
 
+**No time? [See a finished example](https://terrascope-5qwx.onrender.com/#example)**
+
 Draw any area on a satellite map, choose two dates, and see what changed on the land, in hectares.
 
 | 2019 | 2026 | What TerraScope found |
@@ -13,6 +15,8 @@ Draw any area on a satellite map, choose two dates, and see what changed on the 
 Rushikonda, Visakhapatnam. Red: vegetation loss. Purple: urban expansion. Blue and green: water gain and loss. Contains modified Copernicus Sentinel data (2019, 2026).
 
 ## What it does
+
+![The TerraScope map with a finished result: 103.9 hectares changed near Rushikonda](docs/images/website.jpg)
 
 - Finds the clearest Sentinel-2 images for both dates and removes clouds
 - Detects five kinds of change and measures each one

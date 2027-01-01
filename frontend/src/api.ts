@@ -51,6 +51,8 @@ export type Result = {
 export type Kind = 'vegetation_ha' | 'water_ha' | 'built_bare_ha'
 export type History = { source: string; months: ({ month: string } & Record<Kind, number | null>)[] }
 
+export type Example = { corners: Point[]; result: Result; history: History }
+
 type Job<T> = { status: 'running' | 'done' | 'failed'; step: string; error: string | null; result: T | null }
 
 async function read<T>(answer: Response): Promise<T> {
@@ -61,6 +63,30 @@ async function read<T>(answer: Response): Promise<T> {
 
 export async function suggestedPeriods(): Promise<Periods> {
     return read(await fetch('/api/periods'))
+}
+
+// A finished analysis of Rushikonda that is part of the website, so visitors do not have to wait.
+export async function loadExample(): Promise<Example> {
+    return read(await fetch('/example/result.json'))
+}
+
+// A link that opens the same area and dates on another computer. Five decimals are about one metre.
+export function areaLink(corners: Point[], { before, after }: Dates): string {
+    const area = corners.map((corner) => corner.map((value) => Number(value.toFixed(5))).join(',')).join(';')
+    const dates = `&before=${before.start},${before.end}&after=${after.start},${after.end}`
+    return `${window.location.origin}/#map?area=${area}${dates}`
+}
+
+// Reads such a link. Returns null when a part is missing or wrong.
+export function readAreaLink(hash: string): { corners: Point[]; dates: Dates } | null {
+    const parts = new URLSearchParams(hash.slice(hash.indexOf('?') + 1))
+    const corners = (parts.get('area') ?? '').split(';').map((corner) => corner.split(',').map(Number) as Point)
+    const good = ([lon, lat]: Point) => Math.abs(lon) <= 180 && Math.abs(lat) <= 85
+    const [before, after] = ['before', 'after'].map((when) => (parts.get(when) ?? '').split(','))
+    const days = [...before, ...after]
+    if (corners.length < 3 || !corners.every((corner) => corner.length === 2 && good(corner))) return null
+    if (days.length !== 4 || !days.every((day) => /^\d{4}-\d\d-\d\d$/.test(day))) return null
+    return { corners, dates: { before: { start: days[0], end: days[1] }, after: { start: days[2], end: days[3] } } }
 }
 
 export async function startAnalysis(corners: Point[], periods: Periods): Promise<string> {
@@ -99,7 +125,7 @@ export async function waitForJob<T>(id: string, onStep: (step: string) => void, 
 }
 
 export async function downloadReport(id: string): Promise<void> {
-    const answer = await fetch(`/api/analyses/${id}/report`)
+    const answer = await fetch(id === 'example' ? '/example/terrascope_report.pdf' : `/api/analyses/${id}/report`)
     if (!answer.ok) await read(answer) // explains the problem
     const address = URL.createObjectURL(await answer.blob())
     const link = document.createElement('a')

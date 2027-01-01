@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { downloadReport, startAnalysis, suggestedPeriods, waitForJob } from './api'
-import type { Dates, Periods, Point, Result } from './api'
+import { areaLink, downloadReport, startAnalysis, suggestedPeriods, waitForJob } from './api'
+import type { Dates, History as Months, Periods, Point, Result } from './api'
 import History from './History'
 
 export type View = 'before' | 'after' | 'compare' | 'changes'
@@ -96,6 +96,7 @@ export default function Analysis({ corners, dates, onResult }: Props) {
 type ResultsProps = {
   corners: Point[]
   result: Result
+  history?: Months
   view: View
   hidden: number[] // the kinds of change that are switched off
   onView: (view: View) => void
@@ -103,7 +104,7 @@ type ResultsProps = {
   children: ReactNode // the part for saving this place
 }
 
-export function Results({ corners, result, view, hidden, onView, onHidden, children }: ResultsProps) {
+export function Results({ corners, result, history, view, hidden, onView, onHidden, children }: ResultsProps) {
   const [note, setNote] = useState('')
   const lasting = result.changes.filter((change) => change.id !== CROPS)
   const crops = result.changes.find((change) => change.id === CROPS)
@@ -121,6 +122,16 @@ export function Results({ corners, result, view, hidden, onView, onHidden, child
       setNote('')
     } catch (problem) {
       setNote((problem as Error).message)
+    }
+  }
+
+  async function copyLink() {
+    const link = result.id === 'example' ? `${window.location.origin}/#example` : areaLink(corners, result)
+    try {
+      await navigator.clipboard.writeText(link)
+      setNote('Link copied. It opens this area and these dates.')
+    } catch {
+      setNote(`Copy this link: ${link}`)
     }
   }
 
@@ -167,6 +178,9 @@ export function Results({ corners, result, view, hidden, onView, onHidden, child
       <button type="button" onClick={download}>
         Download PDF report
       </button>
+      <button className="quiet" type="button" onClick={copyLink}>
+        Copy link
+      </button>
       {note && <p role="status">{note}</p>}
       {children}
       <details>
@@ -182,7 +196,7 @@ export function Results({ corners, result, view, hidden, onView, onHidden, child
           ))}
         </ul>
       </details>
-      <History corners={corners} />
+      <History corners={corners} ready={history} />
     </section>
   )
 }
