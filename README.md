@@ -114,7 +114,7 @@ The Google login needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (the public k
 
 ### The first version (Streamlit)
 
-It is still online at https://terrascope-india.streamlit.app. The app opens in the **Workspace**: find a place, draw an area on the map, choose two date ranges and press **Run analysis**.
+It is still online at https://terrascope-india.streamlit.app/?old=1. The app opens in the **Workspace**: find a place, draw an area on the map, choose two date ranges and press **Run analysis**.
 
 To try the app without satellite images, choose **Practice data** and press **Run analysis**. Practice data is a drawn pattern, not a satellite image. Reports made from it are marked "TEST REPORT".
 

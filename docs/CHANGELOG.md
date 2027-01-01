@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 1 January 2027: one main website
+
+- The Streamlit address now points to the new website. The first version still opens from there, and when it is started on a computer
+
 ## 1 January 2027: example, link preview and field edges
 
 - "See an example" on the home page opens a finished analysis of Rushikonda at once, with its monthly chart and PDF report. It is a real result, saved in `frontend/public/example`
