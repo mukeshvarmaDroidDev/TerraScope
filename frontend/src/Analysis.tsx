@@ -159,8 +159,8 @@ export function Results({ corners, result, view, hidden, onView, onHidden, child
             Show farmland
           </label>
           <p className="note">
-            On {crops.area_ha.toFixed(1)} ha the crops were at a different stage. That is normal between seasons, so it is
-            not counted as change.
+            {crops.area_ha.toFixed(1)} ha in or beside farmland is probably crops at a different stage. That is normal
+            between seasons, so it is not counted. Look here too if you are checking for cleared land.
           </p>
         </div>
       )}

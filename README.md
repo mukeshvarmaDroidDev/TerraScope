@@ -199,6 +199,7 @@ monthly satellite measurements -> forecast -> test on hidden months -> Forecast 
 - Changes smaller than about 10 m cannot be seen reliably.
 - Bare soil and buildings look alike, so urban expansion may be too high or too low.
 - Images from different seasons can show normal crop cycles as change.
+- Real clearing beside or on farmland can be shown as crops. Open land inside a city can be marked as farmland by the farmland map.
 - The app shows what changed, not why.
 - Environmental indicators are estimates, not field measurements.
 - Without hand-labelled points, the accuracy is unknown and shown as "Not validated".

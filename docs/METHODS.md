@@ -37,9 +37,11 @@ File: `modules/detection/change_detection.py`. The rules are checked in this ord
 | 2 | Urban expansion (2) | NDBI is 0 or more and rose by at least 0.15, NDVI is 0.30 or less, and blue / red is 0.65 or more |
 | 3 | Different crop stage (3) | The pixel is in at least 10 ha of connected farmland on the ESA WorldCover 2021 map, and NDVI changed by at least 0.20. Not counted in the total |
 | 4 | Vegetation loss (1) | NDVI was 0.35 or more and fell by at least 0.20 |
+| 5 | Different crop stage (3) | Vegetation loss where at least 25% of the land within 250 m and at least 50% within 1 km is farmland |
 | | No change (0) | Nothing above matches |
 
 - **Why blue / red?** Bare red soil has little blue. Buildings are greyer. This separates many of them, but not all.
+- **Why rule 5?** The farmland map misses field edges and small plots, so harvested crops there looked like lost plants. With only the 250 m test, real building sites on open land in Bengaluru were hidden. The 1 km test keeps them. "Within" means a square around the pixel.
 - **Uncertain pixels:** something changed but no category fits clearly. They are written as "No change" and counted separately.
 - **Tiny patches:** patches smaller than 5 pixels (0.05 ha) take the category around them, because most of them are noise. This is done before anything is counted.
 - **Without a farmland map**, category 3 is shown as "Not analysed" and not as 0.
