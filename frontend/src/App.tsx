@@ -156,12 +156,16 @@ export default function App() {
 
   const pictures = useMemo(() => {
     if (!result) return null
-    const photo = view === 'before' ? result.photos.before : result.photos.after
-    const shown = result.changes.filter((change) => view === 'changes' && !hidden.includes(change.id))
-    const urls = [photo, ...shown.map((change) => result.fills[change.id])]
+    // The changes lie on the sharp map. A Sentinel-2 photo has 10 m squares and would hide the buildings below it.
+    const shown = result.changes.filter((change) => !hidden.includes(change.id))
+    const urls =
+      view === 'changes'
+        ? shown.map((change) => result.fills[change.id])
+        : [view === 'before' ? result.photos.before : result.photos.after]
     return {
       bounds: result.bounds,
       urls: urls.filter((url) => url !== undefined),
+      opacity: view === 'changes' ? 0.6 : 1,
       compare: view === 'compare' ? result.photos.before : undefined,
     }
   }, [result, view, hidden])

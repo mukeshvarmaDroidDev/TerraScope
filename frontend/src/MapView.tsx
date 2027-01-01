@@ -15,6 +15,7 @@ import Compare from './Compare'
 
 export type Pictures = {
   urls: string[]
+  opacity: number // the map stays visible below the changes
   bounds: [Point, Point]
   compare?: string // the earlier photo, when both photos are compared
 }
@@ -41,7 +42,7 @@ const STYLE: StyleSpecification = {
     satellite: {
       type: 'raster',
       tiles: [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`],
-      tileSize: 256,
+      tileSize: window.devicePixelRatio > 1 ? 128 : 256, // phones and sharp screens get photos with twice the detail
       maxzoom: 18,
       attribution: 'Esri, Maxar, Earthstar Geographics. Place search © OpenStreetMap contributors',
     },
@@ -229,7 +230,10 @@ export default function MapView({ tool, corners, opened, place, labels, pictures
     const map = view.current
     if (!drawing || !map || !pictures) return
     const [[south, west], [north, east]] = pictures.bounds
-    const line = map.getStyle().layers.find((layer) => layer.id.endsWith('polygon-outline'))?.id
+    const layers = map.getStyle().layers
+    const line = layers.find((layer) => layer.id.endsWith('polygon-outline'))?.id
+    const tint = layers.find((layer) => layer.id.endsWith('polygon'))?.id // the yellow inside the area would colour the map
+    if (tint) map.setLayoutProperty(tint, 'visibility', 'none')
     const names = pictures.urls.map((url, index) => {
       const name = `picture-${index}`
       map.addSource(name, {
@@ -237,11 +241,12 @@ export default function MapView({ tool, corners, opened, place, labels, pictures
         url,
         coordinates: [[west, north], [east, north], [east, south], [west, south]],
       })
-      map.addLayer({ id: name, type: 'raster', source: name, paint: { 'raster-fade-duration': 0 } }, line)
+      map.addLayer({ id: name, type: 'raster', source: name, paint: { 'raster-fade-duration': 0, 'raster-opacity': pictures.opacity } }, line)
       return name
     })
     return () => {
       if (view.current !== map) return // the whole map is already gone
+      if (tint && map.getLayer(tint)) map.setLayoutProperty(tint, 'visibility', 'visible')
       for (const name of names) {
         map.removeLayer(name)
         map.removeSource(name)

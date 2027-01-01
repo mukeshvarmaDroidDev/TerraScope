@@ -155,6 +155,11 @@ export function Results({ corners, result, history, view, hidden, onView, onHidd
           </button>
         ))}
       </div>
+      <p className="note">
+        {view === 'changes'
+          ? 'The map below the colours is a sharp photo from another date. It only helps you find your way: the changes are measured on the two Sentinel-2 photos.'
+          : 'Sentinel-2 photo. It sees squares of 10 x 10 metres, so it looks soft when you are close.'}
+      </p>
       <ul className="changes">
         {lasting.map((change) => (
           <li key={change.id}>

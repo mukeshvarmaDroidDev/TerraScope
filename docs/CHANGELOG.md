@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 1 January 2027: clearer pictures
+
+- The changes now lie half see-through on the sharp map. Before, the Sentinel-2 photo covered the map, and a small area looked blurred
+- Before, After and Compare still show the Sentinel-2 photos, drawn more smoothly for small areas. Their detail is 10 x 10 metres, and the page says so
+- Phones and other sharp screens load the map photo with twice the detail
+
 ## 1 January 2027: small areas
 
 - An area smaller than about 10 ha stopped with "size must be smaller than size of image". Areas down to 0.1 x 0.1 km now work
