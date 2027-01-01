@@ -135,8 +135,8 @@ def summary_sentences(result: dict) -> list[str]:
             sentences.append(f"These changes were equally large, at {format_area(result, top[0])} "
                              f"each: {names}.")
     if 3 not in skipped and analysis["area_ha"][3] > 0:
-        sentences.append(f"On {format_area(result, 3)} of farmland the crops were at a different stage. "
-                         "That is normal between seasons, so it is not counted as change.")
+        sentences.append(f"On {format_area(result, 3)} in or beside farmland, the change is probably crops "
+                         "at a different stage. That is normal between seasons, so it is not counted.")
     if skipped:
         sentences.append("Not analysed: " + ", ".join(CLASSES[c] for c in skipped) + ".")
     validation = analysis["validation"]

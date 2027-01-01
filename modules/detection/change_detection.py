@@ -36,6 +36,9 @@ AGRI_NDVI_DELTA = 0.20
 VEG_BEFORE_MIN_NDVI = 0.35
 VEG_LOSS_NDVI_DELTA = 0.20
 MIN_FARM_HA = 10.0  # The farmland map also marks patches inside cities. Real fields lie together
+# The farmland map misses field edges and small plots. Lost plants there are probably crops if both are true:
+NEAR_FARM_M, NEAR_FARM_SHARE = 250.0, 0.25  # there are fields close by
+FARM_REGION_M, FARM_REGION_SHARE = 1000.0, 0.50  # it is farming country, not open land inside a city
 MIN_PATCH_PIXELS = 5  # Smaller patches (below 0.05 ha at 10 m) are mostly noise
 
 DEFAULT_THRESHOLDS: dict[str, float] = {
@@ -50,6 +53,10 @@ DEFAULT_THRESHOLDS: dict[str, float] = {
     "veg_before_min_ndvi": float(VEG_BEFORE_MIN_NDVI),
     "veg_loss_ndvi_delta": float(VEG_LOSS_NDVI_DELTA),
     "min_farm_ha": float(MIN_FARM_HA),
+    "near_farm_m": float(NEAR_FARM_M),
+    "near_farm_share": float(NEAR_FARM_SHARE),
+    "farm_region_m": float(FARM_REGION_M),
+    "farm_region_share": float(FARM_REGION_SHARE),
     "min_patch_pixels": float(MIN_PATCH_PIXELS),
 }
 
@@ -165,6 +172,19 @@ def _load_cropland_mask(
             f"Could not read cropland mask as a raster image ({cropland_path}): {exc}"
         ) from exc
     return dst_data == CROPLAND_CLASS_VALUE
+
+
+def _share_around(mask: np.ndarray, radius: int) -> np.ndarray:
+    """Share of True pixels in the square around every pixel. Land outside the image is left out."""
+    height, width = mask.shape
+    sums = np.zeros((height + 1, width + 1), dtype=np.int32)
+    sums[1:, 1:] = mask.cumsum(axis=0, dtype=np.int32).cumsum(axis=1)
+    top = np.clip(np.arange(height) - radius, 0, height)[:, None]
+    bottom = np.clip(np.arange(height) + radius + 1, 0, height)[:, None]
+    left = np.clip(np.arange(width) - radius, 0, width)[None, :]
+    right = np.clip(np.arange(width) + radius + 1, 0, width)[None, :]
+    inside = sums[bottom, right] - sums[top, right] - sums[bottom, left] + sums[top, left]
+    return inside / ((bottom - top) * (right - left))
 
 
 def _write_change_map(
@@ -388,6 +408,12 @@ def detect_changes(
             & (delta_ndvi <= -VEG_LOSS_NDVI_DELTA)
         )
         result[veg_loss] = CODE_VEG_LOSS
+        if cropland_mask is not None:  # field edges and plots that the farmland map misses
+            probably_crops = veg_loss.copy()
+            for distance, share in ((NEAR_FARM_M, NEAR_FARM_SHARE), (FARM_REGION_M, FARM_REGION_SHARE)):
+                radius = max(1, round(distance / abs(transform.a)))
+                probably_crops &= _share_around(cropland_mask, radius) >= share
+            result[probably_crops] = CODE_AGRI
         assigned |= veg_loss
 
     # Changed but unclear pixels stay 0 and are counted (vegetation gain is excluded)

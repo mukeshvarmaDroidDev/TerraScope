@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 1 January 2027: field edges
+
+- Lost plants beside fields are now shown with the crops and not counted as vegetation loss, because the farmland map misses field edges. In the farming area near Nidadavole, vegetation loss went from 13.7 ha to 3.7 ha
+- Checked on nine other saved areas, some of them overlapping: real building sites on open land in Bengaluru are still reported, and no city or coast result changed
+- Known weakness: real clearing beside farmland can now be shown as crops. The accuracy has still not been measured
+
 ## 31 December 2026: online, with a home page
 
 - The new website is online at https://terrascope-5qwx.onrender.com

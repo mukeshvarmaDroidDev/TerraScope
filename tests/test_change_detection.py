@@ -272,3 +272,24 @@ def test_tiny_farmland_patches_in_a_city_are_not_farms(tmp_path: Path) -> None:
     summary = detect_changes(tmp_path / "before.tif", tmp_path / "after.tif", tmp_path / "map.tif", tmp_path / "crops.tif")
     assert summary["pixel_counts"][3] == 1225
     assert summary["pixel_counts"][1] == 3600 - 1225
+
+
+@pytest.mark.parametrize(("farm_rows", "expected"), [(150, 3), (40, 1)])
+def test_lost_plants_beside_fields_are_crops_only_in_farming_country(tmp_path: Path, farm_rows: int, expected: int) -> None:
+    """A strip the farmland map misses. With few fields around, as in a city, it stays vegetation loss."""
+    green = {"B02": 0.03, "B03": 0.06, "B04": 0.05, "B08": 0.30, "B11": 0.20}
+    dry = {"B02": 0.05, "B03": 0.08, "B04": 0.10, "B08": 0.25, "B11": 0.22}
+    after = {band: np.full((200, 200), value) for band, value in green.items()}
+    for band, value in dry.items():
+        after[band][farm_rows:farm_rows + 5] = value  # the strip beside the fields
+    _write_dummy_tif(tmp_path / "before.tif", {band: np.full((200, 200), value) for band, value in green.items()})
+    _write_dummy_tif(tmp_path / "after.tif", after)
+    crops = np.zeros((200, 200), dtype=np.uint8)
+    crops[:farm_rows] = 40
+    with rasterio.open(tmp_path / "before.tif") as src:
+        place = {"crs": src.crs, "transform": src.transform}
+    with rasterio.open(tmp_path / "crops.tif", "w", driver="GTiff", height=200, width=200, count=1, dtype="uint8", **place) as dst:
+        dst.write(crops, 1)
+    summary = detect_changes(tmp_path / "before.tif", tmp_path / "after.tif", tmp_path / "map.tif", tmp_path / "crops.tif")
+    assert summary["pixel_counts"][expected] == 1000
+    assert summary["pixel_counts"][0] == 39_000

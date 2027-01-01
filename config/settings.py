@@ -34,6 +34,7 @@ LIMITATIONS = [
     "Bare soil and buildings look alike, so urban expansion may be too high.",
     "A small new building on green land can be counted as vegetation loss.",
     "Images from different seasons can show normal crop cycles as change.",
+    "Real clearing beside or on farmland can be shown as crops, so check farmland separately.",
     "The app shows what changed, not why.",
     "Environmental indicators are estimates, not field measurements.",
 ]
