@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { areaLink, downloadReport, startAnalysis, suggestedPeriods, waitForJob } from './api'
+import { areaLink, downloadReport, short, startAnalysis, suggestedPeriods, waitForJob } from './api'
 import type { Dates, History as Months, Periods, Point, Result } from './api'
 import History from './History'
 
@@ -144,7 +144,7 @@ export function Results({ corners, result, history, view, hidden, onView, onHidd
     <section className="panel results">
       <h2>What changed</h2>
       <p>
-        <strong>{result.total_ha.toFixed(1)} hectares</strong>
+        <strong>{short(result.total_ha)} hectares</strong>
         <br />
         This is an estimate. Its accuracy has not been measured yet.
       </p>
@@ -162,7 +162,7 @@ export function Results({ corners, result, history, view, hidden, onView, onHidd
               <input type="checkbox" checked={!hidden.includes(change.id)} onChange={() => toggle(change.id)} />
               {change.name}
             </label>
-            <span>{change.area_ha.toFixed(1)} ha</span>
+            <span>{short(change.area_ha)} ha</span>
             <i style={{ width: `${(change.area_ha / largest) * 100}%`, background: change.color }} />
           </li>
         ))}
@@ -175,7 +175,7 @@ export function Results({ corners, result, history, view, hidden, onView, onHidd
             Show farmland
           </label>
           <p className="note">
-            {crops.area_ha.toFixed(1)} ha in or beside farmland is probably crops at a different stage. That is normal
+            {short(crops.area_ha)} ha in or beside farmland is probably crops at a different stage. That is normal
             between seasons, so it is not counted. Look here too if you are checking for cleared land.
           </p>
         </div>

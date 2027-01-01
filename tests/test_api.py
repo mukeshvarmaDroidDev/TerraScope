@@ -3,7 +3,9 @@ import os
 import time
 
 import pytest
+import rasterio
 from fastapi.testclient import TestClient
+from rasterio.windows import Window
 
 from backend.app import analyses
 from backend.app.main import app
@@ -95,6 +97,26 @@ def test_analysis_runs_in_the_background(monkeypatch):
     report = client.get(f"/api/analyses/{result['id']}/report")
     assert report.headers["content-type"] == "application/pdf"
     assert report.content.startswith(b"%PDF")
+
+
+def test_smallest_area_gives_a_result_and_a_report(monkeypatch, tmp_path):
+    folder = make_test_data()
+    for name in ("before_aligned", "after_aligned", "cropland"):  # 10 x 10 pixels: 0.1 x 0.1 km
+        with rasterio.open(folder / f"{name}.tif") as src:
+            part = Window(100, 100, 10, 10)
+            profile = {**src.profile, "width": 10, "height": 10, "transform": src.window_transform(part)}
+            for unused in ("blockxsize", "blockysize", "tiled"):
+                profile.pop(unused, None)
+            with rasterio.open(tmp_path / f"{name}.tif", "w", **profile) as dst:
+                dst.write(src.read(window=part))
+                dst.descriptions = src.descriptions
+    monkeypatch.setattr(imagery, "download_pair", lambda *details: {
+        "before_path": tmp_path / "before_aligned.tif", "after_path": tmp_path / "after_aligned.tif", "details": {}})
+    monkeypatch.setattr(imagery, "get_farmland", lambda *details: tmp_path / "cropland.tif")
+    small = [[83.2, 17.6], [83.20095, 17.6], [83.20095, 17.60091], [83.2, 17.60091], [83.2, 17.6]]
+    job = finish(ask(area=small).json()["id"])
+    assert job["error"] is None
+    assert client.get(f"/api/analyses/{job['result']['id']}/report").content.startswith(b"%PDF")
 
 
 def test_failed_download_is_explained(monkeypatch):

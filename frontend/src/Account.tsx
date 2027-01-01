@@ -3,6 +3,7 @@ import type { FormEvent, MouseEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { deletePlace, listPlaces, savePlace, signIn, signOut, supabase } from './database'
 import type { SavedPlace } from './database'
+import { short } from './api'
 import type { Point, Result } from './api'
 
 type Props = {
@@ -74,7 +75,7 @@ export default function Account({ user, saved, onOpen }: Props) {
                 Delete
               </button>
               <span className="note">
-                {place.changed_ha.toFixed(1)} of {place.area_ha.toFixed(1)} ha changed, {place.before_start.slice(0, 4)} to{' '}
+                {short(place.changed_ha)} of {short(place.area_ha)} ha changed, {place.before_start.slice(0, 4)} to{' '}
                 {place.after_start.slice(0, 4)}
               </span>
             </li>

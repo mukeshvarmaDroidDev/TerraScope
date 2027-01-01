@@ -10,7 +10,8 @@ import rasterio
 from rasterio.enums import Resampling
 from rasterio.errors import RasterioError
 from rasterio.features import sieve
-from rasterio.warp import reproject
+from rasterio.transform import Affine, array_bounds
+from rasterio.warp import reproject, transform_bounds
 
 from config.settings import BANDS, CHANGE_CLASS_IDS, CLASSES, NODATA_CLASS
 
@@ -174,6 +175,22 @@ def _load_cropland_mask(
     return dst_data == CROPLAND_CLASS_VALUE
 
 
+def _land_around(cropland_path: Path, crs: Any, transform: Any, height: int, width: int) -> int:
+    """How many pixels the cropland raster continues on every side of the image, up to 1 km."""
+    try:
+        with rasterio.open(cropland_path) as src:
+            _validate_georeference(src, "Cropland mask")
+            for margin in range(round(FARM_REGION_M / abs(transform.a)), 0, -1):
+                wider = array_bounds(height + 2 * margin, width + 2 * margin, transform * Affine.translation(-margin, -margin))
+                west, south, east, north = transform_bounds(crs, src.crs, *wider)
+                if (west >= src.bounds.left and south >= src.bounds.bottom
+                        and east <= src.bounds.right and north <= src.bounds.top):
+                    return margin
+    except RasterioError:
+        pass  # the next step explains what is wrong with the file
+    return 0
+
+
 def _share_around(mask: np.ndarray, radius: int) -> np.ndarray:
     """Share of True pixels in the square around every pixel. Land outside the image is left out."""
     height, width = mask.shape
@@ -327,10 +344,16 @@ def detect_changes(
 
     cropland_mask: np.ndarray | None = None
     if crop_file is not None and CODE_AGRI not in skipped:
-        cropland_mask = _load_cropland_mask(crop_file, crs, transform, height, width)
+        # A small area can lie inside a large field, so also look at the farmland around it
+        margin = _land_around(crop_file, crs, transform, height, width)
+        farms = _load_cropland_mask(crop_file, crs, transform * Affine.translation(-margin, -margin),
+                                    height + 2 * margin, width + 2 * margin)
         smallest = round(MIN_FARM_HA * 10_000 / abs(transform.a * transform.e))
+        smallest = min(smallest, farms.size - 1)  # the filter must be smaller than the image
         if smallest > 1:
-            cropland_mask &= sieve(cropland_mask.astype(np.uint8), smallest, connectivity=8) == 1
+            farms &= sieve(farms.astype(np.uint8), smallest, connectivity=8) == 1
+        image_part = np.s_[margin:margin + height, margin:margin + width]
+        cropland_mask = farms[image_part]
 
     # First-match priority: water (4/5) -> urban (2) -> agriculture (3) -> veg loss (1)
     result = np.full((height, width), CODE_NO_CHANGE, dtype=np.uint8)
@@ -412,7 +435,7 @@ def detect_changes(
             probably_crops = veg_loss.copy()
             for distance, share in ((NEAR_FARM_M, NEAR_FARM_SHARE), (FARM_REGION_M, FARM_REGION_SHARE)):
                 radius = max(1, round(distance / abs(transform.a)))
-                probably_crops &= _share_around(cropland_mask, radius) >= share
+                probably_crops &= _share_around(farms, radius)[image_part] >= share
             result[probably_crops] = CODE_AGRI
         assigned |= veg_loss
 

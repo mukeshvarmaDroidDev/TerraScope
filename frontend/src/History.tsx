@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import { startHistory, waitForJob } from './api'
+import { short, startHistory, waitForJob } from './api'
 import type { History as Data, Kind, Point } from './api'
 
 const KINDS: { id: Kind; name: string; color: string; help: string }[] = [
@@ -113,7 +113,7 @@ export default function History({ corners, ready }: Props) {
         ))}
       </div>
       <p className="note">
-        {row ? `${monthName(row.month)}: ${value === null ? 'no usable image' : `${value.toFixed(1)} ha`}` : help}
+        {row ? `${monthName(row.month)}: ${value === null ? 'no usable image' : `${short(value)} ha`}` : help}
       </p>
       <svg
         viewBox={`-4 0 ${WIDTH + 8} ${HEIGHT + 20}`}
@@ -134,11 +134,11 @@ export default function History({ corners, ready }: Props) {
       </svg>
       {season && (
         <p>
-          In January and February, {name.toLowerCase()} covered {season.before.toFixed(1)} ha in {season.first} and{' '}
-          {season.after.toFixed(1)} ha in {season.last}.
+          In January and February, {name.toLowerCase()} covered {short(season.before)} ha in {season.first} and{' '}
+          {short(season.after)} ha in {season.last}.
         </p>
       )}
-      <p className="note">Highest value: {highest.toFixed(1)} ha. Gaps are months without a usable image.</p>
+      <p className="note">Highest value: {short(highest)} ha. Gaps are months without a usable image.</p>
     </section>
   )
 }

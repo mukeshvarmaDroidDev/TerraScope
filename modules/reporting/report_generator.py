@@ -45,11 +45,16 @@ H2 = ParagraphStyle("h2", parent=BODY, fontName="Helvetica-Bold", fontSize=12, l
 
 
 # ---------------------------------------------------------------- shared with the dashboard
+def hectares(value: float) -> str:
+    """Two decimals for small numbers, so a small area does not show 0.0 ha."""
+    return f"{value:,.2f} ha" if 0 < value < 1 else f"{value:,.1f} ha"
+
+
 def format_area(result: dict, class_id: int) -> str:
     """A category that was not analysed must not look like 'no change found'."""
     if class_id in result["changes"]["skipped_categories"]:
         return NOT_ANALYSED
-    return f"{result['analysis']['area_ha'][class_id]:,.1f} ha"
+    return hectares(result['analysis']['area_ha'][class_id])
 
 
 def list_totals(result: dict) -> list[tuple[str, str]]:
@@ -57,7 +62,7 @@ def list_totals(result: dict) -> list[tuple[str, str]]:
     analysis = result["analysis"]
     valid = sum(analysis["area_ha"].values())
     changed = sum(analysis["percent"][c] for c in LASTING_CLASS_IDS)
-    return [("Valid area", f"{valid:,.1f} ha"), ("Total changed", f"{analysis['total_changed_ha']:,.1f} ha"),
+    return [("Valid area", hectares(valid)), ("Total changed", hectares(analysis['total_changed_ha'])),
             ("Share changed", f"{changed:.2f}%")]
 
 
@@ -126,7 +131,7 @@ def summary_sentences(result: dict) -> list[str]:
     elif largest == 0:
         sentences = ["No change was detected in the categories that were analysed."]
     else:
-        sentences = [f"The analysis found {analysis['total_changed_ha']:,.1f} ha of changed land."]
+        sentences = [f"The analysis found {hectares(analysis['total_changed_ha'])} of changed land."]
         top = [c for c in areas if areas[c] == largest]
         names = ", ".join(CLASSES[c] for c in top)
         if len(top) == 1:
@@ -156,7 +161,7 @@ def page_summary(result: dict, context: dict) -> list:
 
     big = ParagraphStyle("big", parent=TITLE, fontSize=26, leading=32, spaceAfter=0)
     box = Table([[text("Total changed area", SMALL)],
-                 [text(f"{result['analysis']['total_changed_ha']:,.1f} ha", big)]], colWidths=[WIDTH])
+                 [text(hectares(result['analysis']['total_changed_ha']), big)]], colWidths=[WIDTH])
     box.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), SOFT), ("LEFTPADDING", (0, 0), (-1, -1), 12),
                              ("TOPPADDING", (0, 0), (-1, 0), 9), ("BOTTOMPADDING", (0, 1), (-1, 1), 12)]))
     parts += [Spacer(1, 8), box, text("Main findings", H1)]
@@ -206,7 +211,7 @@ def page_images(result: dict, context: dict) -> list:
         width_km = (src.bounds.right - src.bounds.left) / 1000
         height_km = (src.bounds.top - src.bounds.bottom) / 1000
     parts += [text("Land transformation map", H2), picture(blended, WIDTH, 98 * mm), Spacer(1, 4), legend,
-              text(f"The area shown is {width_km:.1f} km wide and {height_km:.1f} km high. "
+              text(f"The area shown is {width_km:.2f} km wide and {height_km:.2f} km high. "
                    "Grey land had no detected change. White means no data.", NOTE)]
     return parts
 

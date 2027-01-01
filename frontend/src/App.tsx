@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { loadExample, measureArea, onWaking, readAreaLink, searchPlaces } from './api'
+import { loadExample, measureArea, onWaking, readAreaLink, searchPlaces, short } from './api'
 import type { AreaSize, Dates, Example, Place, Point, Result } from './api'
 import Analysis, { CROPS, Results } from './Analysis'
 import type { View } from './Analysis'
@@ -242,8 +242,8 @@ export default function App() {
       <p className="hint">{help}</p>
       <section className="dock" aria-label="Your area">
         <div className="size">
-          <strong>{size ? `${size.area_ha.toFixed(1)} hectares` : hasArea ? 'Measuring...' : 'No area yet'}</strong>
-          <span>{size ? `${size.width_km.toFixed(1)} x ${size.height_km.toFixed(1)} km` : hasArea ? '' : 'Draw one on the map'}</span>
+          <strong>{size ? `${short(size.area_ha)} hectares` : hasArea ? 'Measuring...' : 'No area yet'}</strong>
+          <span>{size ? `${short(size.width_km)} x ${short(size.height_km)} km` : hasArea ? '' : 'Draw one on the map'}</span>
         </div>
         {!hasArea && (
           <div className="start">
@@ -259,6 +259,9 @@ export default function App() {
         {problem && <p className="error">{problem}</p>}
         {size && !problem && size.pixel_size_m > 30 && (
           <p>Large area: small changes are missed, because each square is {Math.round(size.pixel_size_m)} metres wide.</p>
+        )}
+        {size && !problem && size.area_ha < 5 && (
+          <p>Small area: the satellite sees squares of 10 x 10 metres, so one building is only a few squares.</p>
         )}
         {error && <p className="error">{error}</p>}
         {waking && <p role="status">The free server is waking up. This can take a minute, then it continues by itself.</p>}

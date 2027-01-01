@@ -293,3 +293,34 @@ def test_lost_plants_beside_fields_are_crops_only_in_farming_country(tmp_path: P
     summary = detect_changes(tmp_path / "before.tif", tmp_path / "after.tif", tmp_path / "map.tif", tmp_path / "crops.tif")
     assert summary["pixel_counts"][expected] == 1000
     assert summary["pixel_counts"][0] == 39_000
+
+
+@pytest.mark.parametrize("side", [10, 11, 20, 31, 32, 33])
+@pytest.mark.parametrize(("field_around", "expected"), [(True, 3), (False, 1)])
+def test_small_area_uses_the_farmland_around_it(tmp_path: Path, side: int, field_around: bool, expected: int) -> None:
+    """From 0.1 x 0.1 km. Inside a large field it is farmland, on a small marked patch in a city it is not."""
+    green = {"B02": 0.03, "B03": 0.06, "B04": 0.05, "B08": 0.30, "B11": 0.20}
+    dry = {"B02": 0.05, "B03": 0.08, "B04": 0.10, "B08": 0.25, "B11": 0.22}
+    for name, values in (("before", green), ("after", dry)):
+        _write_dummy_tif(tmp_path / f"{name}.tif", {band: np.full((side, side), value) for band, value in values.items()})
+    with rasterio.open(tmp_path / "before.tif") as src:
+        crs, transform = src.crs, src.transform
+    crops = np.full((side + 200, side + 200), 40 if field_around else 0, dtype=np.uint8)
+    crops[100:110, 100:110] = 40  # 1 ha
+    with rasterio.open(tmp_path / "crops.tif", "w", driver="GTiff", height=side + 200, width=side + 200, count=1,
+                       dtype="uint8", crs=crs, transform=transform * transform.translation(-100, -100)) as dst:
+        dst.write(crops, 1)
+    summary = detect_changes(tmp_path / "before.tif", tmp_path / "after.tif", tmp_path / "map.tif", tmp_path / "crops.tif")
+    assert summary["pixel_counts"][expected] == side * side
+
+
+def test_small_area_without_farmland_around_it_still_works(tmp_path: Path) -> None:
+    green = {"B02": 0.03, "B03": 0.06, "B04": 0.05, "B08": 0.30, "B11": 0.20}
+    for name in ("before", "after"):
+        _write_dummy_tif(tmp_path / f"{name}.tif", {band: np.full((10, 10), value) for band, value in green.items()})
+    with rasterio.open(tmp_path / "before.tif") as src:
+        place = {"crs": src.crs, "transform": src.transform}
+    with rasterio.open(tmp_path / "crops.tif", "w", driver="GTiff", height=10, width=10, count=1, dtype="uint8", **place) as dst:
+        dst.write(np.full((10, 10), 40, dtype=np.uint8), 1)
+    summary = detect_changes(tmp_path / "before.tif", tmp_path / "after.tif", tmp_path / "map.tif", tmp_path / "crops.tif")
+    assert summary["pixel_counts"][0] == 100
