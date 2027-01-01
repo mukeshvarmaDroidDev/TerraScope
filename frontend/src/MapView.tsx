@@ -32,7 +32,7 @@ const STYLE: StyleSpecification = {
       tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
       tileSize: 256,
       maxzoom: 18,
-      attribution: 'Esri, Maxar, Earthstar Geographics',
+      attribution: 'Esri, Maxar, Earthstar Geographics. Place search © OpenStreetMap contributors',
     },
   },
   layers: [{ id: 'satellite', type: 'raster', source: 'satellite' }],

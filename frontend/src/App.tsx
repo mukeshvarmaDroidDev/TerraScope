@@ -55,7 +55,7 @@ export default function App() {
       const answer = await measureArea(next)
       if (change === newest.current) setSize(answer)
     } catch {
-      if (change === newest.current) setError('The area could not be measured. Is the API running?')
+      if (change === newest.current) setError('The area could not be measured. Please try again.')
     }
   }, [])
 
@@ -120,7 +120,7 @@ export default function App() {
       if (places.length === 1) setPlace(places[0])
       else setFound(places)
     } catch {
-      setSearchNote('The search did not work. Is the API running?')
+      setSearchNote('The search did not work. Please try again in a minute.')
     }
   }
 
