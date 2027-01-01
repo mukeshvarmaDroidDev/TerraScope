@@ -24,18 +24,35 @@ setWorkerUrl(workerUrl) // the map prepares its shapes in a background worker
 const YELLOW = '#ffd24a'
 const DARK = '#10161c'
 
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services'
+const names = (service: string) => ({
+  type: 'raster' as const,
+  tiles: [`${ESRI}/Reference/${service}/MapServer/tile/{z}/{y}/{x}`],
+  tileSize: 256,
+  maxzoom: 18,
+})
+
+const NAMES = ['roads', 'places'] // the layers with names, which can be switched off
+
 const STYLE: StyleSpecification = {
   version: 8,
+  projection: { type: 'globe' }, // the round Earth from far away, and a flat map nearby
   sources: {
     satellite: {
       type: 'raster',
-      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+      tiles: [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`],
       tileSize: 256,
       maxzoom: 18,
       attribution: 'Esri, Maxar, Earthstar Geographics. Place search © OpenStreetMap contributors',
     },
+    roads: names('World_Transportation'),
+    places: names('World_Boundaries_and_Places'),
   },
-  layers: [{ id: 'satellite', type: 'raster', source: 'satellite' }],
+  layers: [
+    { id: 'satellite', type: 'raster', source: 'satellite' },
+    { id: 'roads', type: 'raster', source: 'roads' },
+    { id: 'places', type: 'raster', source: 'places' },
+  ],
 }
 
 export type Tool = 'rectangle' | 'freehand'
@@ -45,6 +62,7 @@ type Props = {
   corners: Point[] // the finished area, or nothing
   opened: Point[] | null // an area to show that was not drawn here, such as a saved place
   place: Place | null // the map moves here when it changes
+  labels: boolean // show the names of places and roads
   pictures: Pictures | null // satellite photos and changes to lay over the map
   onArea: (corners: Point[]) => void
 }
@@ -116,7 +134,7 @@ function createDrawing(map: Map) {
   })
 }
 
-export default function MapView({ tool, corners, opened, place, pictures, onArea }: Props) {
+export default function MapView({ tool, corners, opened, place, labels, pictures, onArea }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const view = useRef<Map | null>(null)
   const [drawing, setDrawing] = useState<TerraDraw | null>(null)
@@ -126,15 +144,24 @@ export default function MapView({ tool, corners, opened, place, pictures, onArea
 
   // Create the map once, and remove it when the page closes.
   useEffect(() => {
-    const map = new Map({ container: box.current!, style: STYLE, center: [83.37, 17.79], zoom: 12 })
+    const map = new Map({ container: box.current!, style: STYLE, center: [60, 15], zoom: 1.6 })
     view.current = map
-    map.addControl(new NavigationControl(), 'bottom-right')
+    map.addControl(new NavigationControl({ showCompass: false }), 'bottom-left')
     let created: TerraDraw | null = null
     map.once('style.load', () => {
       created = createDrawing(map)
       created.start()
       setDrawing(created)
       setReady(map)
+      // Fly from space to India, unless a place or an area already moved the map.
+      const small = window.innerWidth <= 1000
+      if (!map.isMoving()) map.flyTo({ center: [80, 21], zoom: small ? 3 : 4, duration: 3500 })
+      // On a phone the credits start closed. The button with the i opens them.
+      const credits = box.current?.querySelector('.maplibregl-ctrl-attrib')
+      if (small) {
+        credits?.removeAttribute('open')
+        credits?.classList.remove('maplibregl-compact-show')
+      }
     })
     return () => {
       created?.stop()
@@ -142,6 +169,11 @@ export default function MapView({ tool, corners, opened, place, pictures, onArea
       map.remove()
     }
   }, [])
+
+  // Show or hide the names.
+  useEffect(() => {
+    for (const name of NAMES) ready?.setLayoutProperty(name, 'visibility', labels ? 'visible' : 'none')
+  }, [ready, labels])
 
   // Move to the place that was searched for.
   useEffect(() => {
@@ -173,7 +205,7 @@ export default function MapView({ tool, corners, opened, place, pictures, onArea
     drawing.selectFeature(added.id)
     const lons = opened.map(([lon]) => lon)
     const lats = opened.map(([, lat]) => lat)
-    view.current?.fitBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], { padding: 60 })
+    view.current?.fitBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], { padding: 75 })
   }, [drawing, opened])
 
   // A result belongs to this exact area, so lock the area and bring it into view between the panels.
@@ -181,8 +213,9 @@ export default function MapView({ tool, corners, opened, place, pictures, onArea
     if (!drawing || !bounds) return
     const [[south, west], [north, east]] = bounds
     drawing.setMode('static')
-    const side = window.innerWidth > 1000 ? 400 : 20
-    view.current?.fitBounds([west, south, east, north], { padding: { top: 40, bottom: 40, left: side, right: side } })
+    const wide = window.innerWidth > 1000 // leave room for the tools on the left and the results on the right
+    const padding = wide ? { top: 40, bottom: 40, left: 90, right: 400 } : { top: 75, bottom: 45, left: 20, right: 20 }
+    view.current?.fitBounds([west, south, east, north], { padding })
     return () => {
       const shape = drawing.enabled ? drawing.getSnapshot()[0] : undefined
       if (!shape?.id) return
@@ -239,7 +272,7 @@ export default function MapView({ tool, corners, opened, place, pictures, onArea
     <div className="stage">
       <div ref={box} className="map" />
       {ready && pictures?.compare && (
-        <Compare main={ready} photo={pictures.compare} bounds={pictures.bounds} corners={corners} />
+        <Compare key={String(labels)} main={ready} photo={pictures.compare} bounds={pictures.bounds} corners={corners} />
       )}
     </div>
   )

@@ -9,11 +9,10 @@
 .home .second { color: #eef2f4; background: none; box-shadow: inset 0 0 0 2px #52616d; }
 .home .second:hover { background: #1b232a; }
 .home :is(button, a):focus-visible { outline: 3px solid #ffd24a; outline-offset: 3px; }
-.home a { color: #7fd3b4; }
+.home footer a { color: #7fd3b4; }
 
-.home header { display: grid; grid-template-columns: minmax(20rem, 5fr) 7fr; min-height: 100vh; }
+.home .hero { display: grid; grid-template-columns: minmax(20rem, 5fr) 7fr; min-height: calc(100vh - 3.75rem); }
 .home .intro { align-self: center; padding: 2rem clamp(1.25rem, 4vw, 4rem); }
-.home .name { margin-bottom: 2.5rem; font-size: 1.15rem; font-weight: 650; }
 .home .small { margin: 0.75rem 0 0; font-size: 0.9rem; color: #a3b0ba; }
 
 .home figure { display: flex; flex-direction: column; margin: 0; }
@@ -38,8 +37,7 @@
 .home footer { max-width: 70rem; margin: 4rem auto 0; padding: 1.5rem clamp(1.25rem, 4vw, 4rem) 2.5rem; font-size: 0.9rem; color: #a3b0ba; border-top: 1px solid #2a323b; }
 
 @media (max-width: 1000px) {
-  .home header { grid-template-columns: 1fr; min-height: 0; }
-  .home .name { margin-bottom: 1.25rem; }
+  .home .hero { grid-template-columns: 1fr; min-height: 0; }
   .home .example { flex: none; height: 60vh; }
   .home ol { grid-template-columns: 1fr; }
   .home dl div { grid-template-columns: 1fr; gap: 0; }

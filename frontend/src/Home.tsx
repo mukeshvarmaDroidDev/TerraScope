@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { wakeServer } from './api'
 import './Home.css'
 
@@ -15,6 +16,36 @@ const FEATURES = [
   { name: 'Saved places', text: 'Log in to keep your places and check them again later.' },
 ]
 
+type Page = 'home' | 'map' | 'example'
+
+// The bar at the top of every page. The children stand on the right side.
+export function Bar({ page, children }: { page: Page; children?: ReactNode }) {
+  const current = (name: Page) => (name === page ? 'page' : undefined)
+  return (
+    <header className="bar">
+      <a className="brand" href="#">
+        <img src="/logo.webp" alt="" width={160} height={76} />
+        TerraScope
+      </a>
+      <nav aria-label="Pages">
+        <a className="wide" href="#" aria-current={current('home')}>
+          Home
+        </a>
+        <a href="#map" aria-current={current('map')}>
+          Map
+        </a>
+        <a href="#example" aria-current={current('example')}>
+          Example
+        </a>
+        <a className="wide" href="https://github.com/mukeshvarmaDroidDev/TerraScope">
+          GitHub
+        </a>
+      </nav>
+      {children}
+    </header>
+  )
+}
+
 export default function Home({ onOpen }: { onOpen: (page: 'map' | 'example') => void }) {
   const [line, setLine] = useState(50) // the part of the earlier image that is visible, in percent
 
@@ -22,9 +53,9 @@ export default function Home({ onOpen }: { onOpen: (page: 'map' | 'example') => 
 
   return (
     <div className="home">
-      <header>
+      <Bar page="home" />
+      <div className="hero">
         <div className="intro">
-          <p className="name">TerraScope</p>
           <h1>See how any piece of land has changed</h1>
           <p>
             Draw an area on the map. TerraScope compares free satellite images from two dates and shows what changed, where,
@@ -62,7 +93,7 @@ export default function Home({ onOpen }: { onOpen: (page: 'map' | 'example') => 
           </div>
           <figcaption>Rushikonda, Visakhapatnam. Drag the line to compare November and December of both years.</figcaption>
         </figure>
-      </header>
+      </div>
 
       <section>
         <h2>How it works</h2>
