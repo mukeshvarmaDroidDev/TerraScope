@@ -16,12 +16,14 @@ Rushikonda, Visakhapatnam. Red: vegetation loss. Purple: urban expansion. Blue a
 
 ## What it does
 
-![The TerraScope map with a finished result: 103.9 hectares changed near Rushikonda](docs/images/website.jpg)
+![The TerraScope map with a finished result: 105.9 hectares changed near Rushikonda](docs/images/website.jpg)
 
 - Finds the clearest Sentinel-2 images for both dates and removes clouds
 - Detects five kinds of change and measures each one
 - Compares both images with a line that you drag over the map
 - Shows every month since 2019 in a chart
+- Copies a link that opens the same area and dates for somebody else
+- Works on a phone
 - Makes a PDF report with the image dates and the limits of the result
 - Saves places for users who log in with Google. Database rules let everybody see only their own places
 
