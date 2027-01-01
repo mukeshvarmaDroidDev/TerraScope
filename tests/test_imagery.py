@@ -102,6 +102,25 @@ def test_area_limits(east, message):
     assert message in imagery.area_problem(imagery.area_details(box(83.2, 17.6, east, 17.65)))
 
 
+def test_the_smallest_area_is_a_tenth_of_a_kilometre():
+    def problem(metres):
+        return imagery.area_problem(imagery.area_details(box(83.2, 17.6, 83.2 + metres / 106_100, 17.6 + metres / 110_670)))
+    assert problem(100) is None
+    assert problem(97) is None  # shown as 0.10 km
+    assert "too small (0.08 x 0.08 km)" in problem(80)
+
+
+def test_small_areas_get_the_farmland_around_them(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(open_archive, "farmland", lambda bbox, path: asked.append(bbox))
+    small, large = box(83.2, 17.6, 83.201, 17.601), box(83.2, 17.6, 83.28, 17.68)
+    imagery.get_farmland(small, tmp_path)
+    imagery.get_farmland(large, tmp_path)
+    around = imagery.area_details(box(*asked[0]))
+    assert (around["width_km"], around["height_km"]) == (pytest.approx(2, abs=0.01), pytest.approx(2, abs=0.01))
+    assert asked[1] == pytest.approx((83.2, 17.6, 83.28, 17.68))
+
+
 @pytest.mark.parametrize("bbox, crs", [
     ((83.2, 17.6, 83.3, 17.7), "EPSG:32644"), ((77.5, 12.9, 77.6, 13.0), "EPSG:32643"),
     ((-60, -10, -59.9, -9.9), "EPSG:32721")])

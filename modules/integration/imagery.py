@@ -28,6 +28,8 @@ from modules.data import time_series
 from modules.integration import open_archive
 
 MIN_SIDE_KM = 0.1
+MIN_AREA_HA = 0.4      # a circle or triangle that is 0.1 km wide is still fine
+FARMLAND_SIDE_KM = 2.0  # a smaller area also gets the farmland map around it, to see if it is part of a large field
 # Earth Engine sends at most 32 MB at once: 5 bands x 4 bytes x 1.4 million pixels = 28 MB.
 # Our own limit for the longest side is MAX_IMAGE_SIZE. A larger area gets larger pixels.
 MAX_PIXELS = int(os.environ.get("TERRASCOPE_MAX_PIXELS", 1_400_000))  # a small server can set a lower number
@@ -106,10 +108,10 @@ def area_details(geometry: dict) -> dict:
 
 def area_problem(details: dict) -> str | None:
     """Why this area cannot be downloaded, or None if it is fine."""
-    size = f"{details['width_km']:.1f} x {details['height_km']:.1f} km"
-    if min(details["width_km"], details["height_km"]) < MIN_SIDE_KM:
+    size = f"{details['width_km']:.2f} x {details['height_km']:.2f} km"
+    if min(details["width_km"], details["height_km"]) < MIN_SIDE_KM - 0.005:  # nobody can draw exactly 0.1 km
         return f"The area is too small ({size}). Each side needs at least {MIN_SIDE_KM} km."
-    if details["area_ha"] < 1:  # for example a drawn line that never goes around anything
+    if details["area_ha"] < MIN_AREA_HA:  # for example a drawn line that never goes around anything
         return "The shape is too thin. Draw around the area you want to analyse."
     return None
 
@@ -352,7 +354,11 @@ def get_farmland(geometry: dict, folder: Path) -> Path | None:
     if path.exists():
         return path
     try:
-        return open_archive.farmland(area_details(geometry)["bbox"], path)
+        details = area_details(geometry)
+        west, south, east, north = details["bbox"]
+        x = (east - west) * max(0.0, FARMLAND_SIDE_KM / details["width_km"] - 1) / 2
+        y = (north - south) * max(0.0, FARMLAND_SIDE_KM / details["height_km"] - 1) / 2
+        return open_archive.farmland((west - x, south - y, east + x, north + y), path)
     except Exception:  # without it the app still works: farmland change is "not analysed"
         path.unlink(missing_ok=True)
         return None

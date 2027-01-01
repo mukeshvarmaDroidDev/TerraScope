@@ -45,6 +45,11 @@ export type AreaSize = {
     problem: string | null
 }
 
+// Two decimals for small numbers, so a small area does not show 0.0.
+export function short(value: number): string {
+  return value.toFixed(value > 0 && value < 1 ? 2 : 1)
+}
+
 export async function measureArea(corners: Point[]): Promise<AreaSize> {
     const ring = [...corners, corners[0]]
     const answer = await ask('/api/areas/measure', {

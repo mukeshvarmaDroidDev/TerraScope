@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 1 January 2027: small areas
+
+- An area smaller than about 10 ha stopped with "size must be smaller than size of image". Areas down to 0.1 x 0.1 km now work
+- For an area under 2 km wide, the farmland map around it is read too, so a small area inside a large field is still seen as farmland
+- Sizes below 1 are shown with two decimals
+
 ## 1 January 2027: one main website
 
 - The Streamlit address now points to the new website. The first version still opens from there, and when it is started on a computer
