@@ -7,6 +7,8 @@ Newest first.
 - "See an example" on the home page opens a finished analysis of Rushikonda at once, with its monthly chart and PDF report. It is a real result, saved in `frontend/public/example`
 - On a phone the result is directly below the map, and buttons are easier to touch
 - When the free server is asleep, the map says so and continues by itself
+- New look: a bar with the logo and the pages, a round Earth that flies to India, place names, and the area and dates below the map
+- An area that is too large for a useful result is refused with a clear message
 - New address: https://terrascope-india.onrender.com. The pages are on a static site that never sleeps
 - The place search runs in the visitor's browser, because OpenStreetMap did not answer the shared server any more
 - A short break in the internet connection no longer stops a running analysis

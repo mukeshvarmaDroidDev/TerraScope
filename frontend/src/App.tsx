@@ -6,14 +6,31 @@ import Analysis, { CROPS, Results } from './Analysis'
 import type { View } from './Analysis'
 import Account, { SavePlace } from './Account'
 import { signIn, useUser } from './database'
+import { Bar } from './Home'
 import MapView from './MapView'
 import type { Tool } from './MapView'
 import './App.css'
 
-const TOOLS: { id: Tool; name: string; help: string }[] = [
-  { id: 'rectangle', name: 'Rectangle', help: 'Press on the map, drag across your area and let go.' },
-  { id: 'freehand', name: 'Free shape', help: 'Press on the map, draw around your area and let go.' },
+const TOOLS: { id: Tool; name: string; icon: string; help: string }[] = [
+  {
+    id: 'freehand',
+    name: 'Free shape',
+    icon: 'M4 15c0-5 4-9 8-9s8 2 8 6-4 4-7 4-3 4-6 3-3-2-3-4z',
+    help: 'Press on the map, draw around your area and let go.',
+  },
+  { id: 'rectangle', name: 'Rectangle', icon: 'M4 6h16v12H4z', help: 'Press on the map, drag across your area and let go.' },
 ]
+const SEARCH = 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21'
+const TAG = 'M4 6V4h16v2M12 4v16M9 20h6'
+const BIN = 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'
+
+function Icon({ path }: { path: string }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  )
+}
 
 const WAITING = 'terrascope-area' // keeps the area in this tab while the user signs in
 
@@ -33,6 +50,7 @@ export default function App() {
   const [view, setView] = useState<View>('changes')
   const [hidden, setHidden] = useState<number[]>([CROPS])
   const [example, setExample] = useState<Example | null>(null)
+  const [labels, setLabels] = useState(true)
   const [waking, setWaking] = useState(false)
   const newest = useRef(0) // counts the changes, so a late answer for an old shape is ignored
 
@@ -149,6 +167,8 @@ export default function App() {
   }, [result, view, hidden])
 
   const hasArea = corners.length > 0
+  const tooLarge = size && size.pixel_size_m > 100 ? 'This area is too large for a useful result. Zoom in and draw a smaller one.' : ''
+  const problem = size?.problem || tooLarge
   const isExample = result !== null && result === example?.result
   const help = isExample
     ? 'Example: Rushikonda, Visakhapatnam. Choose a tool to analyse your own area.'
@@ -156,15 +176,11 @@ export default function App() {
     ? 'Choose a tool to analyse another area.'
     : hasArea
     ? 'Drag the area to move it. To draw it again, choose a tool.'
-    : (TOOLS.find((item) => item.id === tool)?.help ?? 'Find your place, then choose how to draw.')
+    : (TOOLS.find((item) => item.id === tool)?.help ?? 'Search for a place, then draw around your area.')
 
   return (
     <main>
-      <MapView tool={tool} corners={corners} opened={opened} place={place} pictures={pictures} onArea={changeArea} />
-      <section className="panel">
-        <h1>
-          <a href="#">TerraScope</a>
-        </h1>
+      <Bar page={window.location.hash === '#example' ? 'example' : 'map'}>
         <Account
           user={user}
           saved={saved}
@@ -175,13 +191,24 @@ export default function App() {
             })
           }
         />
-        <form className="search" onSubmit={search}>
-          <input name="place" aria-label="Place" placeholder="Village, city or 17.70, 83.25" maxLength={100} />
-          <button type="submit">Search</button>
-        </form>
+      </Bar>
+      <MapView
+        tool={tool}
+        corners={corners}
+        opened={opened}
+        place={place}
+        labels={labels}
+        pictures={pictures}
+        onArea={changeArea}
+      />
+      <form className="find" onSubmit={search}>
+        <input name="place" aria-label="Place" placeholder="Search a place, or 17.70, 83.25" maxLength={100} />
+        <button type="submit" aria-label="Search">
+          <Icon path={SEARCH} />
+        </button>
         {searchNote && <p role="status">{searchNote}</p>}
         {found.length > 0 && (
-          <ul className="places">
+          <ul>
             {found.map((item, index) => (
               <li key={index}>
                 <button type="button" onClick={() => goTo(item)}>
@@ -191,32 +218,50 @@ export default function App() {
             ))}
           </ul>
         )}
-        <div className="tools">
-          {TOOLS.map((item) => (
-            <button key={item.id} type="button" aria-pressed={tool === item.id} onClick={() => chooseTool(item.id)}>
-              {item.name}
-            </button>
-          ))}
-        </div>
-        <p>{help}</p>
-        {size && (
-          <p>
-            <strong>{size.area_ha.toFixed(1)} hectares</strong>
-            <br />
-            {size.width_km.toFixed(1)} x {size.height_km.toFixed(1)} km
-          </p>
-        )}
-        {size?.problem && <p className="error">{size.problem}</p>}
-        {waking && <p role="status">The free server is waking up. This can take a minute, then it continues by itself.</p>}
-        {error && <p className="error">{error}</p>}
-        {size && !size.problem && (
-          <Analysis key={corners.join()} corners={corners} dates={dates} onResult={setResult} />
-        )}
-        {hasArea && (
-          <button className="quiet" type="button" onClick={() => changeArea([])}>
-            Clear
+      </form>
+      <div className="toolbar">
+        {TOOLS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            title={item.name}
+            aria-label={item.name}
+            aria-pressed={tool === item.id}
+            onClick={() => chooseTool(item.id)}
+          >
+            <Icon path={item.icon} />
           </button>
+        ))}
+        <button type="button" title="Place names" aria-label="Place names" aria-pressed={labels} onClick={() => setLabels(!labels)}>
+          <Icon path={TAG} />
+        </button>
+        <button type="button" title="Clear" aria-label="Clear" disabled={!hasArea} onClick={() => changeArea([])}>
+          <Icon path={BIN} />
+        </button>
+      </div>
+      <p className="hint">{help}</p>
+      <section className="dock" aria-label="Your area">
+        <div className="size">
+          <strong>{size ? `${size.area_ha.toFixed(1)} hectares` : hasArea ? 'Measuring...' : 'No area yet'}</strong>
+          <span>{size ? `${size.width_km.toFixed(1)} x ${size.height_km.toFixed(1)} km` : hasArea ? '' : 'Draw one on the map'}</span>
+        </div>
+        {!hasArea && (
+          <div className="start">
+            {TOOLS.map((item) => (
+              <button key={item.id} type="button" onClick={() => chooseTool(item.id)}>
+                <Icon path={item.icon} />
+                Draw a {item.name.toLowerCase()}
+              </button>
+            ))}
+          </div>
         )}
+        {size && !problem && <Analysis key={corners.join()} corners={corners} dates={dates} onResult={setResult} />}
+        {problem && <p className="error">{problem}</p>}
+        {size && !problem && size.pixel_size_m > 30 && (
+          <p>Large area: small changes are missed, because each square is {Math.round(size.pixel_size_m)} metres wide.</p>
+        )}
+        {error && <p className="error">{error}</p>}
+        {waking && <p role="status">The free server is waking up. This can take a minute, then it continues by itself.</p>}
       </section>
       {result && (
         <Results

@@ -23,6 +23,7 @@ export default function Compare({ main, photo, bounds, corners }: Props) {
   useEffect(() => {
     const [[south, west], [north, east]] = bounds
     const position = () => ({ center: main.getCenter(), zoom: main.getZoom(), bearing: main.getBearing(), pitch: main.getPitch() })
+    const below = ['satellite', 'roads', 'places'].filter((name) => main.getLayoutProperty(name, 'visibility') !== 'none')
     const top = new Map({
       container: box.current!,
       interactive: false,
@@ -30,13 +31,14 @@ export default function Compare({ main, photo, bounds, corners }: Props) {
       ...position(),
       style: {
         version: 8,
+        projection: { type: 'globe' },
         sources: {
-          satellite: main.getStyle().sources.satellite,
+          ...Object.fromEntries(below.map((name) => [name, main.getStyle().sources[name]])),
           photo: { type: 'image', url: photo, coordinates: [[west, north], [east, north], [east, south], [west, south]] },
           area: { type: 'geojson', data: { type: 'LineString', coordinates: [...corners, corners[0]] } },
         },
         layers: [
-          { id: 'satellite', type: 'raster', source: 'satellite' },
+          ...below.map((name) => ({ id: name, type: 'raster' as const, source: name })),
           { id: 'photo', type: 'raster', source: 'photo', paint: { 'raster-fade-duration': 0 } },
           { id: 'area', type: 'line', source: 'area', paint: { 'line-color': '#ffd24a', 'line-width': 3 } },
         ],

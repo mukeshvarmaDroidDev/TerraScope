@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, MouseEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { deletePlace, listPlaces, savePlace, signIn, signOut, supabase } from './database'
 import type { SavedPlace } from './database'
@@ -30,6 +30,11 @@ export default function Account({ user, saved, onOpen }: Props) {
     }
   }, [userId, saved])
 
+  function open(event: MouseEvent<HTMLButtonElement>, place: SavedPlace) {
+    event.currentTarget.closest('details')!.open = false
+    onOpen(place)
+  }
+
   async function remove(place: SavedPlace) {
     if (!window.confirm(`Delete "${place.name}"?`)) return
     try {
@@ -44,8 +49,8 @@ export default function Account({ user, saved, onOpen }: Props) {
   if (!user) {
     return (
       <div className="account">
-        <button className="quiet" type="button" onClick={() => signIn().catch((problem: Error) => setError(problem.message))}>
-          Log in with Google
+        <button type="button" title="Log in with Google" onClick={() => signIn().catch((problem: Error) => setError(problem.message))}>
+          Log in
         </button>
         {error && <p className="error">{error}</p>}
       </div>
@@ -53,21 +58,16 @@ export default function Account({ user, saved, onOpen }: Props) {
   }
 
   return (
-    <div className="account">
-      <p>
-        <span>{user.user_metadata.full_name ?? user.email}</span>
-        <button className="link" type="button" onClick={signOut}>
-          Log out
-        </button>
-      </p>
-      {error && <p className="error">{error}</p>}
-      <details>
-        <summary>My places ({places.length})</summary>
+    <details className="account">
+      <summary>{user.user_metadata.full_name ?? user.email}</summary>
+      <div>
+        <h2>My places ({places.length})</h2>
+        {error && <p className="error">{error}</p>}
         {places.length === 0 && <p className="note">Run an analysis, then save the place to see it here.</p>}
         <ul>
           {places.map((place) => (
             <li key={place.id}>
-              <button className="link" type="button" onClick={() => onOpen(place)}>
+              <button className="link" type="button" onClick={(event) => open(event, place)}>
                 {place.name}
               </button>
               <button className="link" type="button" aria-label={`Delete ${place.name}`} onClick={() => remove(place)}>
@@ -80,8 +80,11 @@ export default function Account({ user, saved, onOpen }: Props) {
             </li>
           ))}
         </ul>
-      </details>
-    </div>
+        <button className="quiet" type="button" onClick={signOut}>
+          Log out
+        </button>
+      </div>
+    </details>
   )
 }
 
