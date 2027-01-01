@@ -2,9 +2,9 @@
 
 <img src="static/logo_mark.png" alt="TerraScope logo: binoculars with land in one lens and satellite measurement in the other" width="120">
 
-**Try it: https://terrascope-5qwx.onrender.com** (the first visit can take a minute, because the free server sleeps)
+**Try it: https://terrascope-india.onrender.com** (the first analysis can take a minute longer, because the free server sleeps)
 
-**No time? [See a finished example](https://terrascope-5qwx.onrender.com/#example)**
+**No time? [See a finished example](https://terrascope-india.onrender.com/#example)**
 
 Draw any area on a satellite map, choose two dates, and see what changed on the land, in hectares.
 

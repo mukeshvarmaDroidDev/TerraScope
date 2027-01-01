@@ -7,6 +7,9 @@ Newest first.
 - "See an example" on the home page opens a finished analysis of Rushikonda at once, with its monthly chart and PDF report. It is a real result, saved in `frontend/public/example`
 - On a phone the result is directly below the map, and buttons are easier to touch
 - When the free server is asleep, the map says so and continues by itself
+- New address: https://terrascope-india.onrender.com. The pages are on a static site that never sleeps
+- The place search runs in the visitor's browser, because OpenStreetMap did not answer the shared server any more
+- A short break in the internet connection no longer stops a running analysis
 - A shared link shows a picture and a title
 - "Copy link" gives a link that opens the same area and dates for somebody else
 - Month by month: a month in which the sea or a lake is gone is now left empty. At Rushikonda, July 2024 showed 7 ha of water instead of about 210 ha

@@ -10,11 +10,22 @@ export function onWaking(listener: (waking: boolean) => void): void {
 
 async function ask(address: string, options?: RequestInit): Promise<Response> {
     const started = Date.now()
+    let lost = 0
     for (;;) {
-        const answer = await fetch(address, options)
-        const asleep = [502, 503].includes(answer.status) || answer.headers.get('content-type')?.startsWith('text/html')
+        let answer: Response
+        try {
+            answer = await fetch(address, options)
+        } catch {
+            // A short break in the connection must not stop a long analysis. Only questions are repeated, not orders.
+            if (options || ++lost > 5) throw new Error('There is no connection. Check your internet and try again.')
+            await new Promise((ready) => setTimeout(ready, 3000))
+            continue
+        }
+        // Our own API always answers with JSON, also when it reports a problem.
+        const type = answer.headers.get('content-type') ?? ''
+        const asleep = type.startsWith('text/html') || ([502, 503].includes(answer.status) && !type.includes('json'))
         const late = Date.now() - started > PATIENCE
-        tellWaking(Boolean(asleep) && !late)
+        tellWaking(asleep && !late)
         if (!asleep) return answer
         if (late) throw new Error('The server did not wake up. Please try again in a few minutes.')
         await new Promise((ready) => setTimeout(ready, 3000))
@@ -50,10 +61,29 @@ export type Place = {
     bounds: [Point, Point] // south-west and north-east, latitude first
 }
 
+// The free OpenStreetMap search. Its rules: only when somebody presses Search, never while typing, and keep the answers.
+const SEARCH = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q='
+const searched = new Map<string, Place[]>()
+
+// Finds places by name, or reads coordinates such as 17.70, 83.25.
 export async function searchPlaces(text: string): Promise<Place[]> {
-    const answer = await ask(`/api/places?q=${encodeURIComponent(text)}`)
-    if (!answer.ok) throw new Error(`The API answered ${answer.status}`)
-    return answer.json()
+    const numbers = text.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/)
+    if (numbers) {
+        const [lat, lon] = [Number(numbers[1]), Number(numbers[2])]
+        if (Math.abs(lat) > 85 || Math.abs(lon) > 180) return []
+        return [{ name: text, bounds: [[lat - 0.05, lon - 0.05], [lat + 0.05, lon + 0.05]] }]
+    }
+    const known = searched.get(text.toLowerCase())
+    if (known) return known
+    const answer = await fetch(SEARCH + encodeURIComponent(text))
+    if (!answer.ok) throw new Error(`The search answered ${answer.status}`)
+    const found: { display_name: string; boundingbox: string[] }[] = await answer.json()
+    const places = found.map((item): Place => {
+        const [south, north, west, east] = item.boundingbox.map(Number)
+        return { name: item.display_name, bounds: [[south, west], [north, east]] }
+    })
+    searched.set(text.toLowerCase(), places)
+    return places
 }
 
 export type Period = { start: string; end: string }
@@ -84,7 +114,7 @@ type Job<T> = { status: 'running' | 'done' | 'failed'; step: string; error: stri
 async function read<T>(answer: Response): Promise<T> {
     if (answer.ok) return answer.json()
     const body = await answer.json().catch(() => null)
-    throw new Error(typeof body?.detail === 'string' ? body.detail : 'The API did not accept this. Is it running?')
+    throw new Error(typeof body?.detail === 'string' ? body.detail : 'The server did not accept this. Please try again.')
 }
 
 export async function suggestedPeriods(): Promise<Periods> {

@@ -32,7 +32,7 @@ export default function Analysis({ corners, dates, onResult }: Props) {
     open.current = true
     suggestedPeriods()
       .then((found) => open.current && setPeriods({ ...found, ...dates }))
-      .catch(() => open.current && setError('The dates could not be loaded. Is the API running?'))
+      .catch(() => open.current && setError('The dates could not be loaded. Please try again.'))
     return () => {
       open.current = false
     }
