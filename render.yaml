@@ -1,0 +1,17 @@
+services:
+  - type: web
+    runtime: static
+    name: terrascope-india
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: ./frontend/dist
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: VITE_SUPABASE_URL
+        value: https://zdbgxhtspchfvpeenwre.supabase.co
+      - key: VITE_SUPABASE_KEY
+        value: sb_publishable_VRvCNU4dDfPqpUHb6hOecg_sXj5iycT
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://terrascope-5qwx.onrender.com/api/*

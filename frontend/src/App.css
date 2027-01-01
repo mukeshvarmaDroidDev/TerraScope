@@ -61,8 +61,16 @@
 /* On a small screen the map is on top and the panels follow below it. */
 @media (max-width: 1000px) {
   .stage { bottom: auto; height: 55vh; z-index: 1; }
-  main { padding-top: 55vh; }
+  main { display: flex; flex-direction: column; padding-top: 55vh; }
+  .results { order: -1; }
   .panel { position: static; width: auto; max-height: none; border-width: 1px 0 0; border-radius: 0; }
+  .panel .tools button { padding: 0.75rem 0.25rem; }
+  .panel button, .analysis input { min-height: 2.75rem; }
+  .panel .link { min-height: 0; padding: 0.4rem 0; }
+  .analysis input { font-size: 1rem; }
+  .changes li { padding: 0.45rem 0; }
+  .changes input, .crops input { width: 1.2rem; height: 1.2rem; }
+  .panel summary { padding: 0.5rem 0; }
 }
 .crops { margin-bottom: 0.75rem; padding-top: 0.6rem; border-top: 1px solid #2a323b; }
 .crops label { display: flex; gap: 0.5rem; align-items: center; cursor: pointer; }

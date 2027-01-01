@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { wakeServer } from './api'
 import './Home.css'
 
 const STEPS = [
@@ -16,6 +17,8 @@ const FEATURES = [
 
 export default function Home({ onOpen }: { onOpen: (page: 'map' | 'example') => void }) {
   const [line, setLine] = useState(50) // the part of the earlier image that is visible, in percent
+
+  useEffect(wakeServer, [])
 
   return (
     <div className="home">

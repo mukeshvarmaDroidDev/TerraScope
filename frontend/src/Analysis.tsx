@@ -110,6 +110,11 @@ export function Results({ corners, result, history, view, hidden, onView, onHidd
   const crops = result.changes.find((change) => change.id === CROPS)
   const largest = Math.max(...lasting.map((change) => change.area_ha), 0.01)
 
+  // On a phone this panel is directly below the map, so go back to the top to show it.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
+
   function toggle(id: number) {
     onHidden(hidden.includes(id) ? hidden.filter((item) => item !== id) : [...hidden, id])
     onView('changes')
